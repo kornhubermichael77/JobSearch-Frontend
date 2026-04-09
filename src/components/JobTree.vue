@@ -1,0 +1,353 @@
+<script setup>
+/**
+ * ====================================================
+ * JobTree.vue - Level 2 des hierarchischen Baums
+ * ====================================================
+ * 
+ * ZWECK:
+ * Rendert EINEN Job mit seiner Adresse und Timeline
+ * 
+ * VERANTWORTUNG:
+ * ✅ Job Header (mit expand/edit/delete Buttons)
+ * ✅ Job Address Toggle und Rendering
+ * ✅ Timeline Toggle und Delegation an JobTimeline
+ * ✅ Job CRUD (Update/Delete durch JobItem)
+ * ✅ Delegation an JobTimeline für Timeline-Rendering
+ * 
+ * ARCHITEKTUR:
+ * CompanyTree.vue
+ *   └─ JobTree.vue (1x pro Job)
+ *      ├─ JobItem.vue (Header)
+ *      ├─ AddressItem.vue (wenn Job-Adresse expandiert)
+ *      └─ JobTimeline.vue (wenn Timeline expandiert)
+ */
+
+import { computed } from 'vue';
+import JobItem from './JobItem.vue';
+import AddressItem from './AddressItem.vue';
+import JobTimeline from './JobTimeline.vue';
+import { useAppStore } from '@/stores';
+import { createLogger } from '@/utils/logger.js';
+import { PropValidators } from '@/utils/propValidators.js';
+
+const log = createLogger('[JobTree]');
+
+/**
+ * =====================================
+ * Props: Daten vom Parent (CompanyTree)
+ * =====================================
+ */
+const props = defineProps({
+  /**
+   * Der Job der diese Komponente rendert
+   */
+  job: {
+    type: Object,
+    required: true,
+  },
+
+  /**
+   * Die Firma zu der dieser Job gehört
+   * Wird weitergeleitet an JobItem für Update-Logik
+   */
+  company: {
+    type: Object,
+    required: true,
+  },
+
+  /**
+   * Timelines: { jobId: [communications...] }
+   * Wird weitergeleitet an JobTimeline
+   */
+  timelinesMap: PropValidators.filters,
+
+  /**
+   * Loading states für Timelines: { jobId: boolean }
+   * Wird weitergeleitet an JobTimeline
+   */
+  loadingTimelineMap: PropValidators.loadingMap,
+
+  /**
+   * Enums und Config
+   */
+  communicationStatuses: PropValidators.arrayOfStrings,
+  communicationTypes: PropValidators.arrayOfStrings,
+  availablePeople: PropValidators.arrayOfStrings,
+});
+
+/**
+ * =====================================
+ * Emits: Events die zum Parent (CompanyTree) gehen
+ * =====================================
+ * Diese werden von hier entweder emittiert oder vom Job weitergeleitet
+ */
+const emit = defineEmits([
+  'load-timeline',            // Lade Timeline wenn Job expandiert
+  'next-page',                // Pagination User klickt Next
+  'prev-page',                // Pagination User klickt Prev
+  'create-job',               // Neuen Job erstellen (Button in JobItem)
+  'filter-by-job',            // Nach Job filtern (Klick auf Filter)
+  'create-communication',     // Kommunikation erstellen (Button in JobTimeline)
+]);
+
+/**
+ * =====================================
+ * Store Integration
+ * =====================================
+ * 
+ * Nutze centralized App Store für UI-State:
+ * - expand/collapse states für Job
+ * - expand/collapse states für Address
+ * - expand/collapse states für Timeline
+ * - creating/editing modes
+ */
+const store = useAppStore();
+
+/**
+ * =====================================
+ * Computed Properties
+ * =====================================
+ */
+
+/**
+ * Ist dieser Job expandiert?
+ * Lese aus Store statt lokales ref()
+ */
+const isJobExpanded = computed(() => {
+  return store.getters.isJobExpanded(props.job.id);
+});
+
+/**
+ * Ist die Adresse dieses Jobs angezeigt?
+ */
+const isAddressShown = computed(() => {
+  return store.state.expandedAddressListsByJobId.has(props.job.id);
+});
+
+/**
+ * Ist die Timeline dieses Jobs angezeigt?
+ */
+const isTimelineShown = computed(() => {
+  return store.getters.isCommunicationsListShown(props.job.id);
+});
+
+/**
+ * Hat dieser Job überhaupt eine Adresse zum anzeigen?
+ */
+const hasJobAddress = computed(() => {
+  return !!(props.job.addressId || props.job.city || props.job.street || props.job.postcode);
+});
+
+/**
+ * =====================================
+ * Methoden: Event Handler
+ * =====================================
+ */
+
+/**
+ * Handler: JobItem emittiert toggle event
+ * → Toggle Job durch Store und lade Timeline falls nötig
+ */
+const handleToggleJob = () => {
+  if (isJobExpanded.value) {
+    store.collapseJob(props.job.id);
+  } else {
+    store.expandJob(props.job.id);
+    // Wenn Job expandiert, lade Timeline falls noch nicht cached
+    if (!props.timelinesMap?.[props.job.id]) {
+      emit('load-timeline', props.job.id);
+    }
+  }
+};
+
+/**
+ * Handler: JobItem emittiert update event
+ * → Hier nichts zu tun, JobItem managed sich selbst
+ * Aber wir könnten hier weitere Logik hinzufügen wenn nötig
+ */
+const handleUpdateJob = (updatedJob) => {
+  log.debug('✏️ Job aktualisiert', { jobId: props.job.id, job: updatedJob });
+  // Update job properties von parent
+  Object.assign(props.job, updatedJob);
+};
+
+/**
+ * Handler: JobItem emittiert delete event
+ * → Leite an CompanyTree weiter um aus jobs-Array zu entfernen
+ */
+const handleDeleteJob = () => {
+  // CompanyTree wird den Job aus dem Array entfernen
+  log.debug('🗑️ Job gelöscht', { jobId: props.job.id, companyId: props.company.id });
+};
+
+/**
+ * Handler: JobItem emittiert toggle-addresses event
+ * → Toggle Address List
+ */
+const handleToggleAddresses = () => {
+  if (store.state.expandedAddressListsByJobId.has(props.job.id)) {
+    store.state.expandedAddressListsByJobId.delete(props.job.id);
+  } else {
+    store.state.expandedAddressListsByJobId.add(props.job.id);
+  }
+};
+
+/**
+ * Handler: JobItem emittiert toggle-communications event
+ * → Toggle Timeline und lade falls nötig
+ */
+const handleToggleCommunications = () => {
+  if (isTimelineShown.value) {
+    store.state.expandedCommunicationsListsByJobId.delete(props.job.id);
+  } else {
+    store.showCommunicationsList(props.job.id);
+    // Wenn Timeline expandiert, lade Communications falls noch nicht cached
+    if (!props.timelinesMap?.[props.job.id]) {
+      emit('load-timeline', props.job.id);
+    }
+  }
+};
+
+/**
+ * =====================================
+ * Forwarded Events: vom JobTimeline zum Parent
+ * =====================================
+ */
+
+const handleNextPage = () => {
+  emit('next-page', props.job.id);
+};
+
+const handlePrevPage = () => {
+  emit('prev-page', props.job.id);
+};
+
+const handleCreateCommunication = () => {
+  emit('create-communication', props.job.id);
+};
+</script>
+
+<template>
+  <div class="job-tree" :data-job-id="job.id">
+    <!-- ============================================
+         JOB HEADER
+         Rendert JobItem in View oder Edit Modus
+         ============================================ -->
+
+    <JobItem
+      :job="job"
+      :company-id="company.id"
+      :is-expanded="isJobExpanded"
+      :mode="'view'"
+      :job-statuses="[]"
+      :has-address="hasJobAddress"
+      :communications-count="job.communicationCount || 0"
+      :are-addresses-expanded="isAddressShown"
+      :are-communications-expanded="isTimelineShown"
+      @toggle="handleToggleJob"
+      @update="handleUpdateJob"
+      @delete="handleDeleteJob"
+      @toggle-addresses="handleToggleAddresses"
+      @toggle-communications="handleToggleCommunications"
+    />
+
+    <!-- ============================================
+         JOB ADDRESS SECTION
+         Nur angezeigt wenn Address-Toggle aktiv
+         und Job hat wirklich eine Adresse
+         ============================================ -->
+    <div v-if="isAddressShown && hasJobAddress" class="job-address-section">
+      <!-- 
+        Rendering der Job-Adresse
+        Job hat 1 Adresse (als inline Fields: street, number, city, etc.)
+        Diese werden hier als AddressItem angezeigt
+      -->
+      <AddressItem
+        :address="{
+          id: job.addressId,
+          street: job.street || null,
+          number: job.number || null,
+          postcode: job.postcode || null,
+          city: job.city || null,
+          country: job.country || null,
+          traveltime: job.traveltime || null,
+          distance: job.distance || null,
+        }"
+        :parent-type="'job'"
+        :parent-id="job.id"
+        :is-expanded="false"
+        :mode="'view'"
+        @toggle="() => {}"
+        @update="(address) => Object.assign(job, address)"
+        @delete="() => {}"
+      />
+    </div>
+
+    <!-- ============================================
+         TIMELINE SECTION
+         Delegiert an JobTimeline für Timeline-Rendering
+         
+         JobTimeline handelt:
+         - Filter Panel (Person, Type, Status, FromDate)
+         - Kommunikations-Listing mit Pagination
+         - TimelineItem für jede Kommunikation
+         ============================================ -->
+    <div v-if="isTimelineShown" class="timeline-section">
+      <JobTimeline
+        :job="job"
+        :company="company"
+        :communications="timelinesMap?.[job.id] || []"
+        :is-loading="loadingTimelineMap?.[job.id]"
+        :communication-statuses="communicationStatuses"
+        :communication-types="communicationTypes"
+        :available-people="availablePeople"
+        @next-page="handleNextPage"
+        @prev-page="handlePrevPage"
+        @create-communication="handleCreateCommunication"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/**
+ * ============================================
+ * JobTree Styling
+ * ============================================
+ * 
+ * Struktur:
+ * - job-tree: Wrapper für einen Job
+ *   - job-header: Job wird angezeigt
+ *   - job-address-section: Adresse (eingerückt)
+ *   - timeline-section: Timeline (eingerückt)
+ */
+
+.job-tree {
+  /* Root container für einen Job */
+}
+
+.job-address-section {
+  /**
+   * Visuelle Hierarchie durch Einrücken
+   * Nur die Adresse wird hier angezeigt,
+   * nicht in komplettem "expanded" Mode
+   */
+  margin-left: 20px;
+  padding: 8px 0;
+  border-left: 2px solid #e0e0e0;
+  padding-left: 12px;
+  background-color: #fafafa;
+}
+
+.timeline-section {
+  /**
+   * Visuelle Hierarchie durch Einrücken
+   * Die JobTimeline Komponente wird hier renderiert
+   * Sie managed selbst ihre Filterung und Pagination
+   */
+  margin-left: 20px;
+  padding: 8px 0;
+  border-left: 2px solid #e0e0e0;
+  padding-left: 12px;
+}
+</style>
