@@ -343,6 +343,12 @@ watch(
     log.debug('Neue expandedCompanies:', Array.from(newExpandedSet));
     expandedCompanies.value = newExpandedSet;
     
+    // AUTO-EXPAND Job wenn jobId im Filter ist
+    if (newJobId !== null) {
+      expandedJobs.value.add(newJobId);
+      log.debug(`✅ Job ${newJobId} wird EXPANDIERT (via Filter)`);
+    }
+    
     // Auto-Scroll zum gefilterten Job falls vorhanden
     // Wichtig: nextTick statt setTimeout um sicherzustellen, dass DOM updated ist
     nextTick(() => {

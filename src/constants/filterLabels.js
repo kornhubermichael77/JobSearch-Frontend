@@ -32,7 +32,7 @@ export const FILTER_LABELS = {
    * Type Filter - nach Kommunikationstyp filtern
    */
   type: {
-    icon: '📞',
+    icon: '�',
     placeholder: 'Typ...',
     label: 'Nach Typ filtern',
     tooltip: 'Nur MAIL, PHONE, INTERVIEW etc.',
