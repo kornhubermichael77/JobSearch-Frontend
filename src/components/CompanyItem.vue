@@ -9,10 +9,11 @@
  * - Delete mit Bestätigung
  */
 
-import { ref, reactive, nextTick, watch } from 'vue';
+import { computed } from 'vue';
 import { companyApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useForm } from '@/composables/useForm.js';
 
 const log = createLogger('[CompanyItem]');
 
@@ -35,94 +36,29 @@ const props = defineProps({
 const emit = defineEmits(['update', 'delete', 'cancel', 'toggle', 'edit-request', 'toggle-addresses', 'toggle-jobs']);
 
 /**
- * State Management
+ * ============================================
+ * FORM STATE MANAGEMENT via useForm Composable
+ * ============================================
  */
-const isEditMode = ref(false);
-const isSaving = ref(false);
-const errorMessage = ref('');
-const showDeleteConfirm = ref(false);
-const showUndoConfirm = ref(false);
 
-// Store original values for undo
-const originalData = ref({});
+const companyFields = ['name', 'summary', 'url', 'urlJobs', 'mail', 'mailPerson', 'tel', 'telPerson'];
 
-// Edited form data
-const formData = reactive({
-  name: '',         // String: max 255 (erforderlich)
-  summary: '',      // String: max 500 (optional)
-  url: '',          // String: max 500 (optional)
-  urlJobs: '',      // String: max 500 (optional)
-  mail: '',         // String: max 150 (optional)
-  mailPerson: '',   // String: max 100 (optional)
-  tel: '',          // String: max 25 (optional)
-  telPerson: '',    // String: max 100 (optional)
-});
-
-/**
- * Auto-Aktiviere Edit-Modus wenn CREATE oder EDIT Mode startet
- * WICHTIG: Wird aufgerufen von:
- * 1. Create-Mode: Neue CompanyItem wird mit mode="create" gerendert
- * 2. Edit-Mode: Richtiger Button klickt startEditCompany() → editingCompanyId wird gesetzt → CompanyItem mit mode="edit" gerendert
- */
-watch(
-  () => props.mode,
-  async (newMode) => {
-    if (newMode === 'create' || newMode === 'edit') {
-      await nextTick();
-      startEdit();
+const form = useForm({
+  initialMode: props.mode,
+  initialData: props.company,
+  fields: companyFields,
+  
+  // Validation callback
+  validate: (data) => {
+    const errors = [];
+    if (!data.name || !data.name.trim()) {
+      errors.push('Firmenname ist erforderlich');
     }
+    return { isValid: errors.length === 0, errors };
   },
-  { immediate: true }
-);
 
-/**
- * Starte Edit Mode
- * Wird aufgerufen von watch() wenn mode='create' oder mode='edit'
- */
-const startEdit = () => {
-  if (props.mode === 'create') {
-    // CREATE: Leere Felder
-    formData.name = '';
-    formData.summary = '';
-    formData.url = '';
-    formData.urlJobs = '';
-    formData.mail = '';
-    formData.mailPerson = '';
-    formData.tel = '';
-    formData.telPerson = '';
-    originalData.value = {};
-  } else {
-    // EDIT: Kopiere Company-Daten
-    originalData.value = {
-      name: props.company?.name || '',
-      summary: props.company?.summary || '',
-      url: props.company?.url || '',
-      urlJobs: props.company?.urlJobs || '',
-      mail: props.company?.mail || '',
-      mailPerson: props.company?.mailPerson || '',
-      tel: props.company?.tel || '',
-      telPerson: props.company?.telPerson || '',
-    };
-    Object.assign(formData, originalData.value);
-  }
-  isEditMode.value = true;
-};
-
-/**
- * Speichern
- */
-const saveChanges = async () => {
-  try {
-    isSaving.value = true;
-    errorMessage.value = '';
-
-    // Validierung: name ist erforderlich
-    if (!formData.name || !formData.name.trim()) {
-      errorMessage.value = 'Firmenname ist erforderlich';
-      return;
-    }
-
-    // Baue Payload
+  // Save callback
+  onSave: async (formData, currentMode) => {
     const payload = {
       name: formData.name.trim(),
       summary: formData.summary?.trim() || null,
@@ -135,77 +71,37 @@ const saveChanges = async () => {
     };
 
     let response;
-    if (props.mode === 'create') {
-      // POST /api/companies
+    if (currentMode === 'create') {
       response = await companyApi.create(payload);
     } else {
-      // PUT /api/companies/{id}
       response = await companyApi.update(props.company.id, payload);
     }
 
-    // Emit updated company
     emit('update', response.data);
+    log.debug('Company saved:', response.data);
+  },
 
-    // Mode beenden
-    isEditMode.value = false;
-  } catch (err) {
-    errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    log.error('Save error:', err);
-  } finally {
-    isSaving.value = false;
-  }
-};
+  // Cancel callback
+  onCancel: (action) => {
+    if (action === 'delete') {
+      // CREATE mode: Remove from DOM
+      emit('delete');
+    } else {
+      // EDIT mode: Close form
+      emit('cancel');
+    }
+  },
 
-/**
- * Undo mit Bestätigung
- */
-const requestUndo = () => {
-  showUndoConfirm.value = true;
-};
+  // Delete callback
+  onDelete: async () => {
+    await companyApi.delete(props.company.id);
+    emit('delete', props.company.id);
+    log.debug('Company deleted:', props.company.id);
+  },
+});
 
-/**
- * Bestätige Undo
- */
-const confirmUndo = () => {
-  // Im CREATE-Mode: Ganze CompanyItem aus UI entfernen
-  if (props.mode === 'create') {
-    emit('delete');
-    return;
-  }
-
-  // Im EDIT-Mode: Informiere Parent dass Edit abgebrochen wurde
-  // Parent (HierarchicalDataTree) wird editingCompanyId auf null setzen
-  emit('cancel');
-};
-
-/**
- * Abbrechen ohne Speichern
- */
-const cancelUndo = () => {
-  showUndoConfirm.value = false;
-};
-
-/**
- * Bestätige Löschen - Öffne Sicherheitsmodal
- */
-const requestDelete = () => {
-  showDeleteConfirm.value = true;
-};
-
-/**
- * Bestätige Löschen wirklich - Emit zum Parent
- */
-const confirmDelete = () => {
-  emit('delete', props.company.id);
-  showDeleteConfirm.value = false;
-};
-
-/**
- * Abbrechen Löschen
- */
-const cancelDelete = () => {
-  showDeleteConfirm.value = false;
-};
+// Computed: Update form mode when props.mode changes
+const isEditMode = computed(() => form.isEditMode.value);
 </script>
 
 <template>
@@ -235,7 +131,7 @@ const cancelDelete = () => {
           <button 
             class="btn btn-sm btn-outline-danger" 
             title="Löschen"
-            @click="requestDelete"
+            @click="form.requestDelete()"
           >
             🗑️
           </button>
@@ -308,8 +204,8 @@ const cancelDelete = () => {
     <!-- Edit/Create Mode Form -->
     <div v-else-if="isEditMode" class="company-edit-form">
       <!-- Error Message -->
-      <div v-if="errorMessage" class="alert alert-danger">
-        {{ errorMessage }}
+      <div v-if="form.errorMessage.value" class="alert alert-danger">
+        {{ form.errorMessage.value }}
       </div>
 
       <!-- Form Fields -->
@@ -317,7 +213,7 @@ const cancelDelete = () => {
         <label for="company-name" class="form-label">Firmenname *</label>
         <input
           id="company-name"
-          v-model="formData.name"
+          v-model="form.state.name"
           type="text"
           class="form-control"
           placeholder="z.B. Google, Apple, Microsoft"
@@ -330,7 +226,7 @@ const cancelDelete = () => {
         <label for="company-summary" class="form-label">Zusammenfassung</label>
         <textarea
           id="company-summary"
-          v-model="formData.summary"
+          v-model="form.state.summary"
           class="form-control"
           rows="2"
           placeholder="Kurze Beschreibung der Firma"
@@ -342,7 +238,7 @@ const cancelDelete = () => {
         <label for="company-url" class="form-label">Website-URL</label>
         <input
           id="company-url"
-          v-model="formData.url"
+          v-model="form.state.url"
           type="url"
           class="form-control"
           placeholder="https://example.com"
@@ -354,7 +250,7 @@ const cancelDelete = () => {
         <label for="company-jobs-url" class="form-label">Jobs-URL</label>
         <input
           id="company-jobs-url"
-          v-model="formData.urlJobs"
+          v-model="form.state.urlJobs"
           type="url"
           class="form-control"
           placeholder="https://example.com/jobs"
@@ -366,7 +262,7 @@ const cancelDelete = () => {
         <label for="company-mail" class="form-label">E-Mail</label>
         <input
           id="company-mail"
-          v-model="formData.mail"
+          v-model="form.state.mail"
           type="email"
           class="form-control"
           placeholder="contact@example.com"
@@ -378,7 +274,7 @@ const cancelDelete = () => {
         <label for="company-mail-person" class="form-label">Ansprechperson (E-Mail)</label>
         <input
           id="company-mail-person"
-          v-model="formData.mailPerson"
+          v-model="form.state.mailPerson"
           type="text"
           class="form-control"
           placeholder="z.B. Max Mustermann"
@@ -390,7 +286,7 @@ const cancelDelete = () => {
         <label for="company-tel" class="form-label">Telefon</label>
         <input
           id="company-tel"
-          v-model="formData.tel"
+          v-model="form.state.tel"
           type="tel"
           class="form-control"
           placeholder="+49 123 456789"
@@ -402,7 +298,7 @@ const cancelDelete = () => {
         <label for="company-tel-person" class="form-label">Ansprechperson (Telefon)</label>
         <input
           id="company-tel-person"
-          v-model="formData.telPerson"
+          v-model="form.state.telPerson"
           type="text"
           class="form-control"
           placeholder="z.B. Max Mustermann"
@@ -414,16 +310,16 @@ const cancelDelete = () => {
       <div class="form-actions d-flex gap-2">
         <button
           class="btn btn-success"
-          @click="saveChanges"
-          :disabled="isSaving"
+          @click="form.save()"
+          :disabled="form.isSaving.value"
           title="Änderungen speichern"
         >
-          {{ isSaving ? '💾 Speichert...' : '💾 Speichern' }}
+          {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
         </button>
         <button
           class="btn btn-warning"
-          @click="requestUndo"
-          :disabled="isSaving"
+          @click="form.requestUndo()"
+          :disabled="form.isSaving.value"
           title="Änderungen verwerfen"
         >
           ↶ Verwerfen
@@ -432,28 +328,28 @@ const cancelDelete = () => {
     </div>
 
     <!-- Delete Confirmation Modal -->
-    <div v-if="showDeleteConfirm" class="modal d-block" style="background: rgba(0, 0, 0, 0.5);">
+    <div v-if="form.showDeleteConfirm.value" class="modal d-block" style="background: rgba(0, 0, 0, 0.5);">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">🗑️ Firma löschen?</h5>
-            <button type="button" class="btn-close" @click="cancelDelete"></button>
+            <button type="button" class="btn-close" @click="form.cancelDelete()"></button>
           </div>
           <div class="modal-body">
             <p>Soll die Firma <strong>{{ props.company.name }}</strong> wirklich gelöscht werden?</p>
             <p class="text-muted">⚠️ Diese Aktion kann nicht rückgängig gemacht werden.</p>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" @click="cancelDelete">
+            <button type="button" class="btn btn-secondary" @click="form.cancelDelete()">
               Abbrechen
             </button>
             <button
               type="button"
               class="btn btn-danger"
-              @click="confirmDelete"
-              :disabled="isSaving"
+              @click="form.confirmDelete()"
+              :disabled="form.isSaving.value"
             >
-              {{ isSaving ? '⏳ Wird gelöscht...' : '🗑️ Ja, löschen' }}
+              {{ form.isSaving.value ? '⏳ Wird gelöscht...' : '🗑️ Ja, löschen' }}
             </button>
           </div>
         </div>
@@ -461,27 +357,27 @@ const cancelDelete = () => {
     </div>
 
     <!-- Undo Confirmation Modal -->
-    <div v-if="showUndoConfirm" class="modal d-block" style="background: rgba(0, 0, 0, 0.5);">
+    <div v-if="form.showUndoConfirm.value" class="modal d-block" style="background: rgba(0, 0, 0, 0.5);">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">↶ Änderungen verwerfen?</h5>
-            <button type="button" class="btn-close" @click="cancelUndo"></button>
+            <button type="button" class="btn-close" @click="form.cancelUndo()"></button>
           </div>
           <div class="modal-body">
             <p>Sollen alle Änderungen verworfen werden?</p>
-            <p v-if="props.mode === 'create'" class="text-muted">
+            <p v-if="form.mode.value === 'create'" class="text-muted">
               💡 Diese neue Firma wird aus der Liste entfernt.
             </p>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" @click="cancelUndo">
+            <button type="button" class="btn btn-secondary" @click="form.cancelUndo()">
               Abbrechen
             </button>
             <button
               type="button"
               class="btn btn-warning"
-              @click="confirmUndo"
+              @click="form.confirmUndo()"
             >
               ↶ Ja, verwerfen
             </button>
