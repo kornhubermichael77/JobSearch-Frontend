@@ -13,10 +13,11 @@
  * - Headquarter Boolean Checkbox
  */
 
-import { ref, reactive, nextTick, watch } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { addressApi, jobApi } from '@/services/api.js';
+import { useForm } from '@/composables/useForm.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 
@@ -43,54 +44,69 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'update', 'delete']);
 
-/**
- * Auto-Aktiviere Edit-Modus wenn CREATE-Mode startet
- */
-watch(
-  () => props.mode,
-  async (newMode) => {
-    if (newMode === 'create') {
-      await nextTick();
-      startEdit();
-    }
-  },
-  { immediate: true }
-);
+// Address form fields
+const addressFields = ['street', 'number', 'postcode', 'city', 'country', 'traveltime', 'headquarter', 'distance'];
 
-/**
- * State Management
- */
-const isEditMode = ref(false);
-const isSaving = ref(false);
-const errorMessage = ref('');
-const showDeleteConfirm = ref(false);
-const showUndoConfirm = ref(false);
-
-// Store original values for undo
-const originalData = ref({});
-
-// Edited form data
-const formData = reactive({
-  street: '',
-  number: '',
-  postcode: '',
-  city: '',
-  country: '',
-  traveltime: '00:00',      // HH:MM format only
-  headquarter: true,        // Default true
-  distance: 0.00,           // 0-999.99, 2 decimals
-});
-
-/**
- * Time Picker ref für traveltime
- */
+// Time Picker instance ref für traveltime
 const travelTimePickerInstance = ref(null);
 
-/**
- * Watcher: Initialisiere Picker wenn EditMode aktiviert wird
- */
+// Initialize useForm composable
+const form = useForm({
+  initialMode: props.mode,
+  initialData: props.address,
+  fields: addressFields,
+  validate: (data) => {
+    // Keine erforderlichen Felder, aber Distance sollte zwischen 0-999.99 sein
+    if (data.distance != null && (data.distance < 0 || data.distance > 999.99)) {
+      return 'Distance muss zwischen 0 und 999.99 liegen';
+    }
+    return null;
+  },
+  onSave: async (formData, currentMode) => {
+    try {
+      // Verarbeite Daten vor dem Speichern
+      const payload = {
+        street: formData.street?.trim() || null,
+        number: formData.number?.trim() || null,
+        postcode: formData.postcode?.trim() || null,
+        city: formData.city?.trim() || null,
+        country: formData.country?.trim() || null,
+        traveltime: formData.traveltime ? `1970-01-01T${formData.traveltime}:00` : null,
+        headquarter: formData.headquarter ?? true,
+        distance: formData.distance ? parseFloat(formData.distance).toFixed(2) : null,
+      };
+
+      // Bei CREATE: füge parentId + parentType hinzu
+      if (currentMode === 'create') {
+        payload.parentId = props.parentId;
+        payload.parentType = props.parentType;
+      }
+
+      let response;
+      if (currentMode === 'create') {
+        response = await addressApi.create(payload);
+      } else {
+        response = await addressApi.update(props.address.id, payload);
+      }
+
+      emit('update', response.data);
+    } catch (err) {
+      throw new Error('Fehler beim Speichern: ' + (err.response?.data?.message || err.message));
+    }
+  },
+  onCancel: (action) => {
+    if (action === 'delete') {
+      emit('delete', props.address?.id);
+    }
+  },
+  onDelete: async () => {
+    await addressApi.delete(props.address.id);
+  },
+});
+
+// Watcher: Initialisiere Picker wenn EditMode aktiviert wird
 watch(
-  () => isEditMode.value,
+  () => form.isEditMode.value,
   async (newValue) => {
     if (newValue) {
       await nextTick();
@@ -110,111 +126,6 @@ const getDecimalSeparator = () => {
 const decimalSeparator = getDecimalSeparator();
 
 /**
- * ⚠️ WICHTIG: Reagiere auf props.address Änderungen (z.B. nach API-Load oder Login)
- */
-watch(
-  () => props.address,
-  (newAddress) => {
-    // Immer aufrufen wenn Address vorhanden ist (außer wir sind gerade beim Editieren)
-    if (newAddress) {
-      if (isEditMode.value) {
-        return;
-      }
-      
-      // Verarbeite Traveltime: nur HH:MM speichern
-      let traveltime = newAddress.traveltime;
-      if (traveltime && traveltime.includes('T')) {
-        const timePart = traveltime.split('T')[1];
-        traveltime = timePart.substring(0, 5);
-      } else if (traveltime && traveltime.includes(':')) {
-        traveltime = traveltime.substring(0, 5);
-      }
-      
-      // Verarbeite Distance: zu Number mit 2 Decimals
-      let distance = newAddress.distance;
-      if (distance != null) {
-        let distanceStr = String(distance).replace(',', '.');
-        distance = parseFloat(distanceStr);
-        distance = parseFloat(distance.toFixed(2));
-      }
-      
-      // ✅ Fülle originalData mit VERARBEITETEN Werten für die Anzeige
-      originalData.value = {
-        ...newAddress,
-        traveltime: traveltime || null,
-        distance: distance ?? null,
-      };
-      
-      // ✅ Aktualisiere auch formData falls wir später editieren
-      Object.assign(formData, {
-        street: newAddress.street || '',
-        number: newAddress.number || '',
-        postcode: newAddress.postcode || '',
-        city: newAddress.city || '',
-        country: newAddress.country || '',
-        traveltime: traveltime || '00:00',
-        headquarter: newAddress.headquarter ?? true,
-        distance: distance ?? 0.00,
-      });
-    }
-  },
-  { immediate: true, deep: true }
-);
-
-/**
- * Bearbeitungsmodus aktivieren (Edit) oder Erstellungsmodus starten (Create)
- */
-const startEdit = async () => {
-  isEditMode.value = true;
-  errorMessage.value = '';
-  
-  if (props.mode === 'edit' || (props.mode === 'view' && props.address)) {
-    // ✅ EDIT MODE: Kopiere aktuelle Daten
-    originalData.value = JSON.parse(JSON.stringify(props.address));
-    Object.assign(formData, props.address);
-    
-    // Traveltime: Extrahiere nur "HH:MM" aus "1970-01-01T HH:MM:00" oder "HH:MM:SS" ISO format
-    if (formData.traveltime) {
-      if (formData.traveltime.includes('T')) {
-        // Format: 1970-01-01T01:30:00 → 01:30
-        const timePart = formData.traveltime.split('T')[1];
-        formData.traveltime = timePart.substring(0, 5); // HH:MM
-      } else if (formData.traveltime.includes(':')) {
-        // Falls schon nur HH:MM:SS oder HH:MM
-        formData.traveltime = formData.traveltime.substring(0, 5); // HH:MM
-      }
-    }
-    
-    // Stelle sicher dass distance ein Number ist mit 2 decimals
-    // Konvertiere Komma zu Punkt (für Locales die Komma verwenden)
-    if (formData.distance != null) {
-      let distanceStr = formData.distance.toString().replace(',', '.');
-      if (typeof distanceStr === 'string') {
-        formData.distance = parseFloat(distanceStr);
-      }
-      formData.distance = parseFloat(formData.distance.toFixed(2));
-    } else {
-      formData.distance = 0.00;
-    }
-  } else {
-    // ✅ CREATE MODE: Leere Felder mit Defaults
-    originalData.value = {};
-    Object.assign(formData, {
-      street: '',
-      number: '',
-      postcode: '',
-      city: '',
-      country: '',
-      traveltime: '00:00',
-      headquarter: true,
-      distance: 0.00,
-    });
-  }
-  
-  // Der watcher wird isEditMode.value = true setzen und initTimePicker() aufrufen
-};
-
-/**
  * Initialisiere Flatpickr Time Picker für traveltime (HH:MM only)
  */
 const initTimePicker = () => {
@@ -227,11 +138,11 @@ const initTimePicker = () => {
     travelTimePickerInstance.value = flatpickr(timeInput, {
       mode: 'single',
       enableTime: true,
-      noCalendar: true,                    // ✅ Nur Zeit, kein Kalendar
+      noCalendar: true,                    // Nur Zeit, kein Kalendar
       dateFormat: 'H:i',                   // HH:MM format (KEINE Sekunden)
       time_24hr: true,
-      enableSeconds: false,                // ✅ Keine Sekunden anzeigen
-      defaultDate: formData.traveltime ? new Date(`1970-01-01T${formData.traveltime}:00`) : new Date(),
+      enableSeconds: false,                // Keine Sekunden anzeigen
+      defaultDate: form.state.traveltime ? new Date(`1970-01-01T${form.state.traveltime}:00`) : new Date(),
       clickOpens: false,                   // Nur Icon öffnet Picker
       appendTo: document.body,
       onChange: (selectedDates) => {
@@ -239,172 +150,11 @@ const initTimePicker = () => {
           const d = selectedDates[0];
           const hours = String(d.getHours()).padStart(2, '0');
           const minutes = String(d.getMinutes()).padStart(2, '0');
-          formData.traveltime = `${hours}:${minutes}`;
+          form.state.traveltime = `${hours}:${minutes}`;
         }
       },
     });
   }
-};
-
-/**
- * Speichern mit API-Call (PUT für edit, POST für create)
- */
-const saveChanges = async () => {
-  isSaving.value = true;
-  errorMessage.value = '';
-  
-  try {
-    // Validierung: Nur Required-Felder
-    if (!formData.street?.trim() || !formData.postcode?.trim() || !formData.city?.trim()) {
-      throw new Error('Straße, PLZ und Stadt sind erforderlich!');
-    }
-    
-    // Validiere Distance: 0-999.99 mit 2 Dezimalstellen
-    // Konvertiere Komma zu Punkt (für Locales die Komma verwenden)
-    let distance = null;
-    if (formData.distance != null && formData.distance !== 0) {
-      let distanceStr = String(formData.distance).replace(',', '.');
-      distance = parseFloat(distanceStr);
-      if (isNaN(distance) || distance < 0 || distance > 999.99) {
-        throw new Error('Distance muss zwischen 0 und 999.99 liegen!');
-      }
-      distance = parseFloat(distance.toFixed(2));
-    } else if (formData.distance === 0 || formData.distance === '0' || formData.distance === '0.00') {
-      distance = 0.00;
-    }
-    
-    // Baue Payload mit nur nicht-leeren Feldern
-    const payload = {
-      street: formData.street.trim(),
-      postcode: formData.postcode.trim(),
-      city: formData.city.trim(),
-      headquarter: formData.headquarter,
-    };
-    
-    // Optional-Felder: nur senden wenn nicht leer
-    if (formData.number?.trim()) {
-      payload.number = formData.number.trim();
-    } else {
-      payload.number = null;
-    }
-    
-    if (formData.country?.trim()) {
-      payload.country = formData.country.trim();
-    } else {
-      payload.country = null;
-    }
-    
-    // Traveltime: nur senden wenn nicht Default (00:00)
-    if (formData.traveltime && formData.traveltime !== '00:00') {
-      payload.traveltime = `1970-01-01T${formData.traveltime}:00`;
-    } else {
-      payload.traveltime = null;
-    }
-    
-    // Distance: null oder Zahl mit 2 Dezimalstellen
-    payload.distance = distance;
-    
-    // ⚠️ WICHTIG: Bei JOB-Address CREATE muss jobId mitgesendet werden
-    // Backend nutzt jobId um companyId zu ermitteln und zu speichern
-    if (props.mode === 'create' && props.parentType === 'job') {
-      payload.jobId = props.parentId;
-    }
-    
-    let response;
-    if (props.mode === 'create') {
-      // ✨ CREATE: Neue Adresse erstellen
-      if (props.parentType === 'company') {
-        // Company-Adresse: POST /api/companies/{parentId}/addresses
-        response = await addressApi.createForCompany(props.parentId, payload);
-      } else if (props.parentType === 'job') {
-        // Job-Adresse: POST /api/addresses mit jobId + Backend-Logik
-        // Backend wird: 
-        // 1. companyId vom Job ermitteln
-        // 2. In die neue Adresse speichern
-        // 3. Address-ID im Job speichern (via FK)
-        // 4. Komplettes Address-Objekt mit companyId zurückliefern
-        response = await addressApi.create(payload);
-      }
-    } else {
-      // EDIT: PUT /api/addresses/{id}
-      response = await addressApi.update(props.address.id, payload);
-    }
-    
-    // Update interne Daten
-    originalData.value = JSON.parse(JSON.stringify(response.data));
-    
-    // Synchronisiere formData mit neuen Daten (für die Anzeige)
-    Object.assign(formData, response.data);
-    
-    // Emit update Event mit neuen Daten
-    emit('update', response.data);
-    
-    // Mode beenden
-    isEditMode.value = false;
-  } catch (err) {
-    errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    log.error('Save error:', err);
-  } finally {
-    isSaving.value = false;
-  }
-};
-
-/**
- * Undo mit Bestätigung
- */
-const requestUndo = () => {
-  showUndoConfirm.value = true;
-};
-
-/**
- * Bestätige Undo
- */
-const confirmUndo = () => {
-  // Im CREATE-Mode: Ganze AddressItem aus UI entfernen
-  if (props.mode === 'create') {
-    emit('delete');
-    return;
-  }
-  
-  // Im EDIT-Mode: Änderungen zurücksetzen
-  Object.assign(formData, originalData.value);
-  isEditMode.value = false;
-  showUndoConfirm.value = false;
-  errorMessage.value = '';
-  
-  if (travelTimePickerInstance.value) {
-    travelTimePickerInstance.value.destroy();
-    travelTimePickerInstance.value = null;
-  }
-};
-
-/**
- * Abbrechen ohne Speichern
- */
-const cancelUndo = () => {
-  showUndoConfirm.value = false;
-};
-
-/**
- * Delete mit Bestätigung
- */
-const requestDelete = () => {
-  showDeleteConfirm.value = true;
-};
-
-/**
- * Bestätige Löschen
- */
-const confirmDelete = () => {
-  emit('delete', props.address.id);
-  showDeleteConfirm.value = false;
-};
-
-/**
- * Abbrechen Löschen
- */
-const cancelDelete = () => {
-  showDeleteConfirm.value = false;
 };
 
 /**
@@ -469,9 +219,9 @@ const formatDistance = (dist) => {
   <!-- Address Item Container -->
   <div class="address-item" :class="`address-item--${parentType}`">
     <!-- Header (View mode: Toggle + Summary | Edit mode: Action Buttons) -->
-    <div class="address-header" :class="{ 'edit-mode': isEditMode }">
+    <div class="address-header" :class="{ 'edit-mode': form.isEditMode.value }">
       <!-- View Mode: Toggle + Summary + Actions -->
-      <div class="header-view" v-if="!isEditMode">
+      <div class="header-view" v-if="!form.isEditMode.value">
         <button
           class="toggle-btn"
           :aria-expanded="isExpanded"
@@ -489,14 +239,14 @@ const formatDistance = (dist) => {
         <div class="address-actions" @click.stop v-if="isExpanded && props.address">
           <button
             class="btn btn-sm btn-secondary"
-            @click="startEdit"
+            @click="form.save"
             title="Adresse bearbeiten"
           >
             ✏️
           </button>
           <button
             class="btn btn-sm btn-danger"
-            @click="requestDelete"
+            @click="form.requestDelete()"
             title="Adresse löschen"
           >
             🗑️
@@ -505,20 +255,20 @@ const formatDistance = (dist) => {
       </div>
 
       <!-- Edit Mode: Form Actions -->
-      <div class="header-edit" v-if="isEditMode">
+      <div class="header-edit" v-if="form.isEditMode.value">
         <div class="form-actions">
           <button
             class="btn btn-success btn-sm"
-            @click="saveChanges"
-            :disabled="isSaving"
+            @click="form.save()"
+            :disabled="form.isSaving.value"
             title="Änderungen speichern"
           >
-            {{ isSaving ? '💾 Speichert...' : '💾 Speichern' }}
+            {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
           </button>
           <button
             class="btn btn-warning btn-sm"
-            @click="requestUndo"
-            :disabled="isSaving"
+            @click="form.requestUndo()"
+            :disabled="form.isSaving.value"
             title="Änderungen verwerfen"
           >
             ↶ Verwerfen
@@ -526,8 +276,8 @@ const formatDistance = (dist) => {
           <button
             v-if="props.address"
             class="btn btn-danger btn-sm"
-            @click="requestDelete"
-            :disabled="isSaving"
+            @click="form.requestDelete()"
+            :disabled="form.isSaving.value"
             title="Adresse löschen"
           >
             🗑️ Löschen
@@ -579,10 +329,10 @@ const formatDistance = (dist) => {
     </div>
 
     <!-- Edit/Create Form -->
-    <div class="address-form" v-if="isEditMode">
+    <div class="address-form" v-if="form.isEditMode.value">
       <!-- Error Message -->
-      <div v-if="errorMessage" class="alert alert-danger">
-        {{ errorMessage }}
+      <div v-if="form.errorMessage.value" class="alert alert-danger">
+        {{ form.errorMessage.value }}
       </div>
 
       <!-- Form Fields -->
@@ -593,14 +343,14 @@ const formatDistance = (dist) => {
           <div class="form-inputs-group">
             <input
               id="street"
-              v-model="formData.street"
+              v-model="form.state.street"
               type="text"
               class="form-control form-control-wide"
               placeholder="Hauptstraße"
             />
             <input
               id="number"
-              v-model="formData.number"
+              v-model="form.state.number"
               type="text"
               class="form-control form-control-narrow"
               placeholder="123"
@@ -614,14 +364,14 @@ const formatDistance = (dist) => {
           <div class="form-inputs-group">
             <input
               id="postcode"
-              v-model="formData.postcode"
+              v-model="form.state.postcode"
               type="text"
               class="form-control form-control-narrow"
               placeholder="10115"
             />
             <input
               id="city"
-              v-model="formData.city"
+              v-model="form.state.city"
               type="text"
               class="form-control form-control-wide"
               placeholder="Berlin"
@@ -634,7 +384,7 @@ const formatDistance = (dist) => {
           <label for="country" class="form-label-combined">Land</label>
           <input
             id="country"
-            v-model="formData.country"
+            v-model="form.state.country"
             type="text"
             class="form-control form-control-country"
             placeholder="Deutschland"
@@ -648,7 +398,7 @@ const formatDistance = (dist) => {
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
             <input
               id="traveltime"
-              v-model="formData.traveltime"
+              v-model="form.state.traveltime"
               type="text"
               class="form-control"
               placeholder="00:00"
@@ -662,7 +412,7 @@ const formatDistance = (dist) => {
             <label for="distance" class="form-label-combined">Entfernung (km)</label>
             <input
               id="distance"
-              v-model.number="formData.distance"
+              v-model.number="form.state.distance"
               type="number"
               class="form-control"
               placeholder="0.00"
@@ -677,7 +427,7 @@ const formatDistance = (dist) => {
             <label for="headquarter" class="form-label-combined">Hauptsitz</label>
             <input
               id="headquarter"
-              v-model="formData.headquarter"
+              v-model="form.state.headquarter"
               type="checkbox"
               class="form-check-input"
             />
@@ -687,7 +437,7 @@ const formatDistance = (dist) => {
     </div>
 
     <!-- Discard Confirmation Modal (außerhalb isEditMode) -->
-    <div v-if="showUndoConfirm" class="modal-overlay" @click="cancelUndo">
+    <div v-if="form.showUndoConfirm.value" class="modal-overlay" @click="form.cancelUndo()">
       <div class="modal-dialog" @click.stop>
         <div class="modal-content">
           <h5 class="modal-title">
@@ -702,13 +452,13 @@ const formatDistance = (dist) => {
           <div class="modal-actions">
             <button
               class="btn btn-secondary btn-sm"
-              @click="cancelUndo"
+              @click="form.cancelUndo()"
             >
               Abbrechen
             </button>
             <button
               class="btn btn-warning btn-sm"
-              @click="confirmUndo"
+              @click="form.confirmUndo()"
             >
               Ja, verwerfen
             </button>
@@ -718,7 +468,7 @@ const formatDistance = (dist) => {
     </div>
 
     <!-- Delete Confirmation Modal (außerhalb isEditMode) -->
-    <div v-if="showDeleteConfirm" class="modal-overlay" @click="cancelDelete">
+    <div v-if="form.showDeleteConfirm.value" class="modal-overlay" @click="form.cancelDelete()">
       <div class="modal-dialog" @click.stop>
         <div class="modal-content">
           <h5 class="modal-title">Adresse löschen?</h5>
@@ -728,13 +478,13 @@ const formatDistance = (dist) => {
           <div class="modal-actions">
             <button
               class="btn btn-secondary btn-sm"
-              @click="cancelDelete"
+              @click="form.cancelDelete()"
             >
               Abbrechen
             </button>
             <button
               class="btn btn-danger btn-sm"
-              @click="confirmDelete"
+              @click="form.confirmDelete()"
             >
               Ja, löschen
             </button>

@@ -11,9 +11,10 @@
  * - Status als Select/Radio (APPLIED, INTERVIEW, REJECTED, etc.)
  */
 
-import { ref, reactive, nextTick, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { jobApi } from '@/services/api.js';
 import { useData } from '@/composables/useData.js';
+import { useForm } from '@/composables/useForm.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 
@@ -40,106 +41,22 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'update', 'delete', 'toggle-addresses', 'toggle-communications']);
 
-/**
- * Auto-Aktiviere Edit-Modus wenn CREATE-Mode startet
- */
-watch(
-  () => props.mode,
-  async (newMode) => {
-    if (newMode === 'create') {
-      await nextTick();
-      startEdit();
-    }
-  },
-  { immediate: true }
-);
+// Job form fields
+const jobFields = ['found', 'source', 'url', 'text', 'status', 'mail', 'mailPerson', 'tel', 'telPerson', 'teilzeit', 'gleitzeit', 'homeoffice', 'features'];
 
-/**
- * State Management
- */
-const isEditMode = ref(false);
-const isSaving = ref(false);
-const errorMessage = ref('');
-const showDeleteConfirm = ref(false);
-const showUndoConfirm = ref(false);
-
-// Store original values for undo
-const originalData = ref({});
-
-// Edited form data
-const formData = reactive({
-  found: '',              // Datum
-  source: '',             // String: max 150
-  url: '',                // String: max 500
-  text: '',               // String: max 10000 (Beschreibung)
-  status: 'APPLIED',      // Enum: APPLIED, INTERVIEW, REJECTED, etc.
-  mail: '',               // String: max 150
-  mailPerson: '',         // String: max 100
-  tel: '',                // String: max 25
-  telPerson: '',          // String: max 100
-  teilzeit: '',           // String: max 100
-  gleitzeit: '',          // String: max 100
-  homeoffice: '',         // String: max 100
-  features: '',           // String: max 2500
-});
-
-/**
- * Starte Edit Mode
- */
-const startEdit = () => {
-  if (props.mode === 'create') {
-    // CREATE: Leere Felder, aber Status hat Default
-    formData.status = 'APPLIED';
-    originalData.value = {};
-  } else {
-    // EDIT: Kopiere Job-Daten
-    // WICHTIG: found kann DateTime-String (2026-03-24T10:00:00) oder Date-Objekt sein
-    // aber input type="date" braucht nur yyyy-MM-dd Format
-    let foundDate = '';
-    if (props.job?.found) {
-      if (typeof props.job.found === 'string') {
-        // String: extrahiere Date-Teil
-        foundDate = props.job.found.split('T')[0];
-      } else if (props.job.found instanceof Date) {
-        // Date-Objekt: formatiere zu yyyy-MM-dd
-        foundDate = props.job.found.toISOString().split('T')[0];
-      }
-    }
-    
-    originalData.value = {
-      found: foundDate,
-      source: props.job?.source || '',
-      url: props.job?.url || '',
-      text: props.job?.text || '',
-      status: props.job?.status || 'OFFEN',
-      mail: props.job?.mail || '',
-      mailPerson: props.job?.mailPerson || '',
-      tel: props.job?.tel || '',
-      telPerson: props.job?.telPerson || '',
-      teilzeit: props.job?.teilzeit || '',
-      gleitzeit: props.job?.gleitzeit || '',
-      homeoffice: props.job?.homeoffice || '',
-      features: props.job?.features || '',
-    };
-    Object.assign(formData, originalData.value);
-  }
-  isEditMode.value = true;
-};
-
-/**
- * Speichern
- */
-const saveChanges = async () => {
-  try {
-    isSaving.value = true;
-    errorMessage.value = '';
-
+// Initialize useForm composable
+const form = useForm({
+  initialMode: props.mode,
+  initialData: props.job,
+  fields: jobFields,
+  validate: (data) => {
     // Validierung: status ist erforderlich
-    if (!formData.status || !formData.status.trim()) {
-      errorMessage.value = 'Status ist erforderlich';
-      return;
+    if (!data.status || !data.status.trim()) {
+      return 'Status ist erforderlich';
     }
-
+    return null;
+  },
+  onSave: async (formData, currentMode) => {
     // Baue Payload (nur nicht-leere Felder oder sinnvolle Defaults)
     const payload = {
       // Konvertiere Datum zu LocalDateTime Format (yyyy-MM-ddT00:00:00) für Backend
@@ -159,18 +76,15 @@ const saveChanges = async () => {
     };
 
     // Bei CREATE-Mode: füge companyId + addressId hinzu
-    // Bei UPDATE-Mode: NICHT mitschicken (Backend akzeptiert keine Änderungen daran)
-    if (props.mode === 'create') {
+    if (currentMode === 'create') {
       payload.companyId = props.companyId;
       payload.addressId = props.job?.addressId || null;
     }
 
     let response;
-    if (props.mode === 'create') {
-      // POST /api/jobs
+    if (currentMode === 'create') {
       response = await jobApi.create(payload);
     } else {
-      // PUT /api/jobs/{id}
       response = await jobApi.update(props.job.id, payload);
     }
 
@@ -178,74 +92,25 @@ const saveChanges = async () => {
     emit('update', response.data);
 
     // 🔄 Refresh Job-Filter nach Save
-    // - Lädt allJobsForFilter neu
-    // - Überprüft ob aktive Filter noch kompatibel sind
-    // - Lockert zu restriktive Filter (z.B. wenn neuer Job anderen Status hat)
     const { refreshJobFilterAfterSave } = useData();
     await refreshJobFilterAfterSave(response.data);
+  },
+  onCancel: (action) => {
+    if (action === 'delete') {
+      emit('delete', props.job?.id);
+    } else if (action === 'undo') {
+      if (props.mode === 'create') {
+        emit('delete');
+      }
+    }
+  },
+  onDelete: async () => {
+    // Delete logic handled in onCancel
+  },
+});
 
-    // Mode beenden
-    isEditMode.value = false;
-  } catch (err) {
-    errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    log.error('Save error:', err);
-  } finally {
-    isSaving.value = false;
-  }
-};
-
-/**
- * Undo mit Bestätigung
- */
-const requestUndo = () => {
-  showUndoConfirm.value = true;
-};
-
-/**
- * Bestätige Undo
- */
-const confirmUndo = () => {
-  // Im CREATE-Mode: Ganze JobItem aus UI entfernen
-  if (props.mode === 'create') {
-    emit('delete');
-    return;
-  }
-
-  // Im EDIT-Mode: Änderungen zurücksetzen
-  Object.assign(formData, originalData.value);
-  isEditMode.value = false;
-  showUndoConfirm.value = false;
-  errorMessage.value = '';
-};
-
-/**
- * Abbrechen ohne Speichern
- */
-const cancelUndo = () => {
-  showUndoConfirm.value = false;
-};
-
-/**
- * Delete mit Bestätigung
- */
-const requestDelete = () => {
-  showDeleteConfirm.value = true;
-};
-
-/**
- * Bestätige Löschen
- */
-const confirmDelete = () => {
-  emit('delete', props.job.id);
-  showDeleteConfirm.value = false;
-};
-
-/**
- * Abbrechen Löschen
- */
-const cancelDelete = () => {
-  showDeleteConfirm.value = false;
-};
+// Computed: isEditMode from form
+const isEditMode = () => form.isEditMode.value;
 
 /**
  * Formatiere Job-Summary für collapsed view
@@ -324,7 +189,7 @@ const getStatusClass = (status) => {
     <!-- Collapsed Header -->
     <div class="job-header" :class="{ 'edit-mode': isEditMode }">
       <!-- View Mode Header -->
-      <div class="header-view" v-if="!isEditMode" @click="emit('toggle')">
+      <div class="header-view" v-if="!form.isEditMode.value" @click="emit('toggle')">
         <!-- Toggle Button -->
         <button class="toggle-btn" :title="isExpanded ? 'Einklappen' : 'Ausklappen'">
           {{ isExpanded ? '▼' : '▶' }}
@@ -376,20 +241,20 @@ const getStatusClass = (status) => {
       </div>
 
       <!-- Edit Mode Header -->
-      <div class="header-edit" v-if="isEditMode">
+      <div class="header-edit" v-if="form.isEditMode.value">
         <div class="form-actions">
           <button
             class="btn btn-success btn-sm"
-            @click="saveChanges"
-            :disabled="isSaving"
+            @click="form.save()"
+            :disabled="form.isSaving.value"
             title="Änderungen speichern"
           >
-            {{ isSaving ? '💾 Speichert...' : '💾 Speichern' }}
+            {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
           </button>
           <button
             class="btn btn-warning btn-sm"
-            @click="requestUndo"
-            :disabled="isSaving"
+            @click="form.requestUndo()"
+            :disabled="form.isSaving.value"
             title="Änderungen verwerfen"
           >
             ↶ Verwerfen
@@ -397,8 +262,8 @@ const getStatusClass = (status) => {
           <button
             v-if="props.job"
             class="btn btn-danger btn-sm"
-            @click="requestDelete"
-            :disabled="isSaving"
+            @click="form.requestDelete()"
+            :disabled="form.isSaving.value"
             title="Job löschen"
           >
             🗑️ Löschen
@@ -407,17 +272,17 @@ const getStatusClass = (status) => {
       </div>
 
       <!-- Action Buttons (nur wenn expandiert und nicht editMode) -->
-      <div v-if="isExpanded && props.job && !isEditMode" class="job-actions" @click.stop>
+      <div v-if="isExpanded && props.job && !form.isEditMode.value" class="job-actions" @click.stop>
         <button
           class="btn btn-sm btn-secondary"
-          @click="startEdit"
+          @click="form.save"
           title="Job bearbeiten"
         >
           ✏️
         </button>
         <button
           class="btn btn-sm btn-danger"
-          @click="requestDelete"
+          @click="form.requestDelete()"
           title="Job löschen"
         >
           🗑️
@@ -516,10 +381,10 @@ const getStatusClass = (status) => {
     </div>
 
     <!-- Edit/Create Form -->
-    <div class="job-form" v-if="isEditMode">
+    <div class="job-form" v-if="form.isEditMode.value">
       <!-- Error Message -->
-      <div v-if="errorMessage" class="alert alert-danger">
-        {{ errorMessage }}
+      <div v-if="form.errorMessage.value" class="alert alert-danger">
+        {{ form.errorMessage.value }}
       </div>
 
       <!-- Form Fields -->
@@ -529,7 +394,7 @@ const getStatusClass = (status) => {
           <label for="status" class="form-label">Status *</label>
           <select
             id="status"
-            v-model="formData.status"
+            v-model="form.state.status"
             class="form-control"
             required
           >
@@ -544,7 +409,7 @@ const getStatusClass = (status) => {
           <label for="source" class="form-label">Quelle</label>
           <input
             id="source"
-            v-model="formData.source"
+            v-model="form.state.source"
             type="text"
             class="form-control"
             placeholder="z.B. LinkedIn, Indeed"
@@ -556,7 +421,7 @@ const getStatusClass = (status) => {
           <label for="url" class="form-label">URL</label>
           <input
             id="url"
-            v-model="formData.url"
+            v-model="form.state.url"
             type="url"
             class="form-control"
             placeholder="https://..."
@@ -568,7 +433,7 @@ const getStatusClass = (status) => {
           <label for="found" class="form-label">Gefunden am</label>
           <input
             id="found"
-            v-model="formData.found"
+            v-model="form.state.found"
             type="date"
             class="form-control"
           />
@@ -579,7 +444,7 @@ const getStatusClass = (status) => {
           <label for="text" class="form-label">Beschreibung</label>
           <textarea
             id="text"
-            v-model="formData.text"
+            v-model="form.state.text"
             class="form-control"
             rows="4"
             placeholder="Jobausschreibung, Anforderungen, etc."
@@ -591,7 +456,7 @@ const getStatusClass = (status) => {
           <label for="features" class="form-label">Features</label>
           <textarea
             id="features"
-            v-model="formData.features"
+            v-model="form.state.features"
             class="form-control"
             rows="3"
             placeholder="Besondere Anforderungen oder Features"
@@ -606,7 +471,7 @@ const getStatusClass = (status) => {
             <label for="mail" class="form-label">E-Mail</label>
             <input
               id="mail"
-              v-model="formData.mail"
+              v-model="form.state.mail"
               type="email"
               class="form-control"
               placeholder="hr@example.com"
@@ -617,7 +482,7 @@ const getStatusClass = (status) => {
             <label for="mailPerson" class="form-label">Ansprechperson (E-Mail)</label>
             <input
               id="mailPerson"
-              v-model="formData.mailPerson"
+              v-model="form.state.mailPerson"
               type="text"
               class="form-control"
               placeholder="Name"
@@ -628,7 +493,7 @@ const getStatusClass = (status) => {
             <label for="tel" class="form-label">Telefon</label>
             <input
               id="tel"
-              v-model="formData.tel"
+              v-model="form.state.tel"
               type="tel"
               class="form-control"
               placeholder="+43 1 123456"
@@ -639,7 +504,7 @@ const getStatusClass = (status) => {
             <label for="telPerson" class="form-label">Ansprechperson (Telefon)</label>
             <input
               id="telPerson"
-              v-model="formData.telPerson"
+              v-model="form.state.telPerson"
               type="text"
               class="form-control"
               placeholder="Name"
@@ -655,7 +520,7 @@ const getStatusClass = (status) => {
             <label for="teilzeit" class="form-label">Teilzeit</label>
             <input
               id="teilzeit"
-              v-model="formData.teilzeit"
+              v-model="form.state.teilzeit"
               type="text"
               class="form-control"
               placeholder="ja / nein / optional"
@@ -666,7 +531,7 @@ const getStatusClass = (status) => {
             <label for="gleitzeit" class="form-label">Gleitzeit</label>
             <input
               id="gleitzeit"
-              v-model="formData.gleitzeit"
+              v-model="form.state.gleitzeit"
               type="text"
               class="form-control"
               placeholder="ja / nein"
@@ -677,7 +542,7 @@ const getStatusClass = (status) => {
             <label for="homeoffice" class="form-label">Homeoffice</label>
             <input
               id="homeoffice"
-              v-model="formData.homeoffice"
+              v-model="form.state.homeoffice"
               type="text"
               class="form-control"
               placeholder="ja / nein / optional"
@@ -687,7 +552,7 @@ const getStatusClass = (status) => {
       </div>
 
       <!-- Undo Confirmation Modal -->
-      <div v-if="showUndoConfirm" class="modal-overlay" @click="cancelUndo">
+      <div v-if="form.showUndoConfirm.value" class="modal-overlay" @click="form.cancelUndo()">
         <div class="modal-dialog" @click.stop>
           <div class="modal-content">
             <h5 class="modal-title">
@@ -702,13 +567,13 @@ const getStatusClass = (status) => {
             <div class="modal-actions">
               <button
                 class="btn btn-secondary btn-sm"
-                @click="cancelUndo"
+                @click="form.cancelUndo()"
               >
                 Abbrechen
               </button>
               <button
                 class="btn btn-warning btn-sm"
-                @click="confirmUndo"
+                @click="form.confirmUndo()"
               >
                 Ja, verwerfen
               </button>
@@ -718,7 +583,7 @@ const getStatusClass = (status) => {
       </div>
 
       <!-- Delete Confirmation Modal -->
-      <div v-if="showDeleteConfirm" class="modal-overlay" @click="cancelDelete">
+      <div v-if="form.showDeleteConfirm.value" class="modal-overlay" @click="form.cancelDelete()">
         <div class="modal-dialog" @click.stop>
           <div class="modal-content">
             <h5 class="modal-title">Job löschen?</h5>
@@ -731,13 +596,13 @@ const getStatusClass = (status) => {
             <div class="modal-actions">
               <button
                 class="btn btn-secondary btn-sm"
-                @click="cancelDelete"
+                @click="form.cancelDelete()"
               >
                 Abbrechen
               </button>
               <button
                 class="btn btn-danger btn-sm"
-                @click="confirmDelete"
+                @click="form.confirmDelete()"
               >
                 Ja, löschen
               </button>
