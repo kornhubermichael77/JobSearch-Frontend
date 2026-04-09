@@ -254,13 +254,14 @@ const handleCompanyDelete = async (companyId) => {
  */
 
 /**
- * Watcher: Filter companyId / jobId / jobStatus geändert
- * → Auto-expand Company + Job + scroll
+ * Watcher: Filter kompanyId / jobId / jobStatus geändert
+ * → Auto-expand ONLY wenn jobId Filter gesetzt
+ * → Company Filter zeigt nur die Firma, expandiert sie aber NICHT automatisch
  * 
  * SZENARIEN:
- * 1️⃣ Nur companyId: Firma expandieren
- * 2️⃣ companyId + jobId: Firma + Job expandieren + scroll
- * 3️⃣ Nur jobId: Firma suchen → expandieren + scroll
+ * 1️⃣ Nur companyId: KEINE Auto-Expand (visibleCompanies zeigt sie an)
+ * 2️⃣ companyId + jobId: Firma + Job auto-expandieren + scroll
+ * 3️⃣ Nur jobId: Firma suchen → auto-expandieren + scroll
  */
 watch(
   [() => store.state.filters?.companyId, () => store.state.filters?.jobId, () => store.state.filters?.jobStatus],
@@ -268,11 +269,24 @@ watch(
     // 🚪 EXIT: Kein Filter gesetzt
     if (!newCompanyId && !newJobId && !newStatus) return;
 
-    log.debug('🎯 Filter geändert - Auto-expand Logic triggered', {
+    log.debug('🎯 Filter geändert - Checking Auto-expand Logic', {
       companyId: newCompanyId,
       jobId: newJobId,
       status: newStatus,
     });
+
+    // ⏸️ EXIT: Nur companyId Filter (keine jobId)
+    // → User möchte Firma sehen, aber NICHT auto-expandieren
+    if (newCompanyId && !newJobId) {
+      log.debug('✋ Company Filter ohne Job - KEINE Auto-Expand (User klickt manuell)');
+      return;
+    }
+
+    // ✅ Ab hier: jobId Filter ist gesetzt → Auto-expand triggern
+    if (!newJobId) {
+      log.debug('➡️ Weder jobId noch jobStatus Filter - beende');
+      return;
+    }
 
     if (!props.companies) return;
 
@@ -294,32 +308,28 @@ watch(
     }
 
     if (!targetCompanyId) {
-      log.debug('⚠️ Kein Filter Ziel (companyId/jobId)');
+      log.debug('⚠️ Kein Target Company gefunden');
       return;
     }
 
     /**
-     * 2️⃣ EXPAND COMPANY
-     * Immer die Company expandieren wenn Filter gesetzt
+     * 2️⃣ EXPAND COMPANY (wenn jobId Filter)
      */
     store.expandCompany(targetCompanyId);
-    log.debug('✅ Company expandiert:', targetCompanyId);
+    log.debug('✅ Company Auto-Expandiert (wegen jobId Filter):', targetCompanyId);
 
     /**
-     * 3️⃣ SHOW JOBS LIST (wenn nötig)
-     * Wenn jobId Filter oder Job gefunden wurde → Jobs-Liste auch zeigen
+     * 3️⃣ SHOW JOBS LIST (wenn jobId Filter)
      */
-    if (newJobId || props.allJobsForFilter?.some(j => j.companyId === targetCompanyId)) {
-      store.showJobsList(targetCompanyId);
-      log.debug('✅ Jobs-Liste expandiert für Company:', targetCompanyId);
-    }
+    store.showJobsList(targetCompanyId);
+    log.debug('✅ Jobs-Liste Auto-Expandiert (wegen jobId Filter):', targetCompanyId);
 
     /**
-     * 4️⃣ EXPAND JOB (wenn jobId Filter gesetzt)
+     * 4️⃣ EXPAND JOB (wenn jobId Filter)
      */
     if (newJobId) {
       store.expandJob(newJobId);
-      log.debug('✅ Job expandiert:', newJobId);
+      log.debug('✅ Job Auto-Expandiert:', newJobId);
     }
 
     /**
