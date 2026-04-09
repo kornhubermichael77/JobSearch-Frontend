@@ -319,11 +319,24 @@ watch(
     
     // Berechne welche Firmen expanded sein sollen
     const newExpandedSet = new Set();
+    let targetCompanyId = null; // Speichere die Company mit dem gefilterten Job
     
     for (const company of props.companies) {
       if (hasMatchingJobs(company)) {
         newExpandedSet.add(company.id);
         log.debug(`✅ Firma ${company.id} ${company.name} wird EXPANDIERT`);
+        
+        // Wenn ein jobId im Filter ist, finde die zugehörige Company
+        if (newJobId !== null) {
+          const jobsList = props.jobsMap?.[company.id] || [];
+          const backendJobs = props.allJobsForFilter?.filter(j => j.companyId === company.id) || [];
+          const allJobs = jobsList.length > 0 ? jobsList : backendJobs;
+          
+          if (allJobs.some(j => j.id === newJobId)) {
+            targetCompanyId = company.id;
+            log.debug(`🎯 Job ${newJobId} gehört zur Firma ${company.id} (${company.name})`);
+          }
+        }
       } else {
         log.debug(`❌ Firma ${company.id} ${company.name} wird ZUGEKLAPPT`);
       }
@@ -332,13 +345,24 @@ watch(
     log.debug('Neue expandedCompanies:', Array.from(newExpandedSet));
     expandedCompanies.value = newExpandedSet;
     
-    // AUTO-EXPAND Job wenn jobId im Filter ist
-    if (newJobId !== null) {
+    // AUTO-EXPAND Job + Jobsliste wenn jobId im Filter ist
+    if (newJobId !== null && targetCompanyId !== null) {
+      // Schritt 1: Expandiere die Jobsliste der Firma (damit die Jobs sichtbar sind)
+      expandedJobsListsByCompanyId.value.add(targetCompanyId);
+      log.debug(`✅ Jobsliste für Firma ${targetCompanyId} wird EXPANDIERT (wegen Job-Filter)`);
+      
+      // Schritt 2: Expandiere den Job selbst
       expandedJobs.value.add(newJobId);
       log.debug(`✅ Job ${newJobId} wird EXPANDIERT (via Filter)`);
+      
+      // Lade die Jobs falls noch nicht im Cache
+      if (!props.jobsMap?.[targetCompanyId]) {
+        emit('load-jobs', targetCompanyId);
+        log.debug(`📥 Lade Jobs für Firma ${targetCompanyId}`);
+      }
     }
     
-    // Auto-Scroll zum gefilterten Job falls vorhanden
+    // AUTO-Scroll zum gefilterten Job falls vorhanden
     // Wichtig: nextTick statt setTimeout um sicherzustellen, dass DOM updated ist
     nextTick(() => {
       const jobElement = getJobElementForScroll();
