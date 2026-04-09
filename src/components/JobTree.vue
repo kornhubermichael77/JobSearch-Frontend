@@ -132,6 +132,13 @@ const isTimelineShown = computed(() => {
 });
 
 /**
+ * Wird gerade eine Adresse für diesen Job erstellt?
+ */
+const isCreatingAddress = computed(() => {
+  return store.state.creatingAddressForJobId === props.job.id;
+});
+
+/**
  * Hat dieser Job überhaupt eine Adresse zum anzeigen?
  */
 const hasJobAddress = computed(() => {
@@ -225,6 +232,41 @@ const handlePrevPage = () => {
 const handleCreateCommunication = () => {
   emit('create-communication', props.job.id);
 };
+
+/**
+ * Handler: Adresse erstellen Button geklickt
+ * → Setze create mode im Store
+ */
+const handleStartCreateAddress = () => {
+  store.state.creatingAddressForJobId = props.job.id;
+};
+
+/**
+ * Handler: Adresse erstellen abbrechen
+ * → Beende create mode
+ */
+const handleCancelCreateAddress = () => {
+  store.state.creatingAddressForJobId = null;
+};
+
+/**
+ * Handler: Adresse wurde erfolgreich erstellt
+ * → Update Job mit neuen Adressdaten und beende create mode
+ */
+const handleAddressCreated = (newAddress) => {
+  // Übertrage neue Adressdaten auf den Job
+  Object.assign(props.job, {
+    addressId: newAddress.id,
+    street: newAddress.street,
+    number: newAddress.number,
+    postcode: newAddress.postcode,
+    city: newAddress.city,
+    country: newAddress.country,
+    traveltime: newAddress.traveltime,
+    distance: newAddress.distance,
+  });
+  handleCancelCreateAddress();
+};
 </script>
 
 <template>
@@ -254,15 +296,11 @@ const handleCreateCommunication = () => {
     <!-- ============================================
          JOB ADDRESS SECTION
          Nur angezeigt wenn Address-Toggle aktiv
-         und Job hat wirklich eine Adresse
          ============================================ -->
-    <div v-if="isAddressShown && hasJobAddress" class="job-address-section">
-      <!-- 
-        Rendering der Job-Adresse
-        Job hat 1 Adresse (als inline Fields: street, number, city, etc.)
-        Diese werden hier als AddressItem angezeigt
-      -->
+    <div v-if="isAddressShown" class="job-address-section">
+      <!-- Existierende Adresse anzeigen (falls vorhanden) -->
       <AddressItem
+        v-if="hasJobAddress"
         :address="{
           id: job.addressId,
           street: job.street || null,
@@ -280,6 +318,29 @@ const handleCreateCommunication = () => {
         @toggle="() => {}"
         @update="(address) => Object.assign(job, address)"
         @delete="() => {}"
+      />
+
+      <!-- Button zum neue Adresse erstellen (wenn nicht vorhanden und nicht gerade eine erstellt wird) -->
+      <div v-else-if="!isCreatingAddress" class="create-address-button">
+        <button
+          class="btn btn-sm btn-info"
+          @click.stop="handleStartCreateAddress"
+        >
+          + Neue Adresse für {{ job.title || `Job ${job.id}` }}
+        </button>
+      </div>
+
+      <!-- Form zum neue Adresse erstellen (wenn aktiv) -->
+      <AddressItem
+        v-if="isCreatingAddress"
+        :key="`create-job-${job.id}`"
+        :address="null"
+        :parent-type="'job'"
+        :parent-id="job.id"
+        :is-expanded="true"
+        :mode="'create'"
+        @update="handleAddressCreated"
+        @delete="handleCancelCreateAddress"
       />
     </div>
 
