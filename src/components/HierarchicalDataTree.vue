@@ -18,7 +18,7 @@
  * - Modern mit Bootstrap + Custom CSS
  */
 
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import AddressItem from './AddressItem.vue';
 import JobItem from './JobItem.vue';
 import CompanyItem from './CompanyItem.vue';
@@ -28,8 +28,34 @@ import { loadAddressForJob } from '@/composables/useData.js';
 import { createLogger } from '@/utils/logger.js';
 import { COMMUNICATION_TYPES, FILTER_LABELS } from '@/constants';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useAppStore } from '@/stores';
 
 const log = createLogger('[HierarchicalDataTree]');
+
+/**
+ * ============================================
+ * Store Integration
+ * ============================================
+ * 
+ * WICHTIG: HierarchicalDataTree nutzt jetzt den centralized Store!
+ * 
+ * Alle Expand/Collapse States kommen vom Store:
+ * - expandedCompanies
+ * - expandedJobs
+ * - expandedAddresses
+ * - etc.
+ * 
+ * Alle Action (toggle/expand/collapse) gehen über Store:
+ * - store.toggleCompany(id)
+ * - store.expandJob(id)
+ * - store.resetFilters()
+ * 
+ * Filter kommen auch vom Store (statt props.filters):
+ * - store.state.filters.jobId
+ * - store.state.filters.jobStatus
+ * - etc.
+ */
+const store = useAppStore();
 
 const props = defineProps({
   companies: PropValidators.arrayOfCompanies,
@@ -79,80 +105,39 @@ const communicationTypesWithLabels = computed(() => {
 });
 
 /**
- * State für Expand/Collapse
- * expandedCompanies = Set von Company IDs die expanded sind
- * expandedJobs = Set von Job IDs die expanded sind
- * expandedAddresses = Set von Address IDs die expanded sind
- * expandedCommunications = Set von Communication IDs die expanded sind
- */
-const expandedCompanies = ref(new Set());
-const expandedJobs = ref(new Set());
-const expandedAddresses = ref(new Set());
-const expandedCommunications = ref(new Set());
-
-/**
- * State für Adressenlisten-Anzeige per Firma
- * expandedAddressListsByCompanyId = Set von Company IDs deren Adressenlisten angezeigt werden
- */
-const expandedAddressListsByCompanyId = ref(new Set());
-
-/**
- * State für Jobslisten-Anzeige per Firma
- * expandedJobsListsByCompanyId = Set von Company IDs deren Jobslisten angezeigt werden
- */
-const expandedJobsListsByCompanyId = ref(new Set());
-
-/**
- * State für Addressenlisten-Anzeige per Job
- * expandedAddressListsByJobId = Set von Job IDs deren Adressenlisten angezeigt werden
- */
-const expandedAddressListsByJobId = ref(new Set());
-
-/**
- * State für Kommunikationslisten-Anzeige per Job
- * expandedCommunicationsListsByJobId = Set von Job IDs deren Kommunikationslisten angezeigt werden
- */
-const expandedCommunicationsListsByJobId = ref(new Set());
-
-/**
- * Note: Communication filtering and creation moved to JobTimeline component
- * This component now just manages Company/Job hierarchy
+ * ✨ STATE MANAGEMENT: All expand/collapse states moved to store!
+ * 
+ * Local state has been centralized in appStore.js:
+ * - expandedCompanies → store.state.expandedCompanies
+ * - expandedJobs → store.state.expandedJobs
+ * - expandedAddresses → store.state.expandedAddresses
+ * - expandedCommunications → store.state.expandedCommunications
+ * - expandedAddressListsByCompanyId → store.state.expandedAddressListsByCompanyId
+ * - expandedJobsListsByCompanyId → store.state.expandedJobsListsByCompanyId
+ * - expandedAddressListsByJobId → store.state.expandedAddressListsByJobId
+ * - expandedCommunicationsListsByJobId → store.state.expandedCommunicationsListsByJobId
+ * - Create/Edit modes → store.state.creatingXXX / editingXXX
+ * - Dropdowns → store.state.addressDropdownOpen
+ * 
+ * NOTE: Communication filtering and creation moved to JobTimeline component
  */
 
 /**
- * State für Create-Mode einer neuen Adresse (bei Company)
+ * ✨ STORE INTEGRATION: Create/Edit modes also managed by store
+ * - creatingAddressForCompanyId → store.state.creatingAddressForCompanyId
+ * - creatingAddressForJobId → store.state.creatingAddressForJobId
+ * - creatingJobForCompanyId → store.state.creatingJobForCompanyId
+ * - creatingCompanyId → store.state.creatingCompanyId
+ * - editingCompanyId → store.state.editingCompanyId
+ * - addressDropdownOpen → store.state.addressDropdownOpen
  */
-const creatingAddressForCompanyId = ref(null);
 
 /**
- * State für Create-Mode einer neuen Adresse (bei Job)
+ * Initialize: alle Firmen + alle Jobs collapsed
+ * ✨ STORE INTEGRATION: Nutze store.collapseAllCompanies()
  */
-const creatingAddressForJobId = ref(null);
-
-/**
- * State für Address-Dropdown (zeige/verstecke Liste von Firmenadressen)
- * Schlüssel: jobId, Value: true/false
- */
-const addressDropdownOpen = ref({});
-
-/**
- * State für Create-Mode eines neuen Jobs (bei Company)
- */
-const creatingJobForCompanyId = ref(null);
-
-/**
- * State für Company Create/Edit
- */
-const creatingCompanyId = ref(null);
-const editingCompanyId = ref(null);
-
-/**
- * Verfügbare Kommunikationstypen - ENTFERNT: nutzen jetzt props.communicationTypes aus DashboardView
- */
-
-// Initial: alle Firmen + alle Jobs collapsed, Adressen/Communications collapsed
-const initializeExpanded = (companies) => {
-  expandedCompanies.value = new Set();
+const initializeExpanded = () => {
+  store.collapseAllCompanies();
 };
 
 /**
@@ -186,16 +171,18 @@ const hasMatchingJobs = (company) => {
   }
   
   // Job-Filter aktiv → hat diese Firma den gefilterten Job
-  if (props.filters?.jobId) {
-    const hasMatch = jobs.some(j => j.id === props.filters.jobId);
-    log.debug(`Firma ${company.id} (${company.name}) - Job-Filter ${props.filters.jobId}: ${hasMatch}`, { jobs: jobs.map(j => j.id), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
+  // ✨ STORE INTEGRATION
+  if (store.state.filters?.jobId) {
+    const hasMatch = jobs.some(j => j.id === store.state.filters.jobId);
+    log.debug(`Firma ${company.id} (${company.name}) - Job-Filter ${store.state.filters.jobId}: ${hasMatch}`, { jobs: jobs.map(j => j.id), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
     return hasMatch;
   }
   
   // Status-Filter aktiv → hat diese Firma einen Job mit diesem Status
-  if (props.filters?.jobStatus) {
-    const hasMatch = jobs.some(j => j.status === props.filters.jobStatus);
-    log.debug(`Firma ${company.id} (${company.name}) - Status-Filter ${props.filters.jobStatus}: ${hasMatch}`, { jobs: jobs.map(j => ({ id: j.id, status: j.status })), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
+  // ✨ STORE INTEGRATION
+  if (store.state.filters?.jobStatus) {
+    const hasMatch = jobs.some(j => j.status === store.state.filters.jobStatus);
+    log.debug(`Firma ${company.id} (${company.name}) - Status-Filter ${store.state.filters.jobStatus}: ${hasMatch}`, { jobs: jobs.map(j => ({ id: j.id, status: j.status })), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
     return hasMatch;
   }
   
@@ -221,22 +208,25 @@ const getVisibleJobsForCompany = (companyId) => {
   const allJobs = cachedJobs.length > 0 ? cachedJobs : backendJobs;
   
   // Kein Filter aktiv → alle Jobs
-  if (!props.filters?.jobId && !props.filters?.jobStatus) {
+  // ✨ STORE INTEGRATION
+  if (!store.state.filters?.jobId && !store.state.filters?.jobStatus) {
     log.debug(`getVisibleJobsForCompany(${companyId}) kein Filter: ${allJobs.length} Jobs (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`);
     return allJobs;
   }
   
   // Job-Filter aktiv → nur dieser Job
-  if (props.filters?.jobId) {
-    const visible = allJobs.filter(j => j.id === props.filters.jobId);
-    log.debug(`getVisibleJobsForCompany(${companyId}) Job-Filter ${props.filters.jobId}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => j.id), all: allJobs.map(j => j.id) });
+  // ✨ STORE INTEGRATION
+  if (store.state.filters?.jobId) {
+    const visible = allJobs.filter(j => j.id === store.state.filters.jobId);
+    log.debug(`getVisibleJobsForCompany(${companyId}) Job-Filter ${store.state.filters.jobId}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => j.id), all: allJobs.map(j => j.id) });
     return visible;
   }
   
   // Status-Filter aktiv → nur Jobs mit diesem Status
-  if (props.filters?.jobStatus) {
-    const visible = allJobs.filter(j => j.status === props.filters.jobStatus);
-    log.debug(`getVisibleJobsForCompany(${companyId}) Status-Filter ${props.filters.jobStatus}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => ({ id: j.id, status: j.status })), all: allJobs.map(j => ({ id: j.id, status: j.status })) });
+  // ✨ STORE INTEGRATION
+  if (store.state.filters?.jobStatus) {
+    const visible = allJobs.filter(j => j.status === store.state.filters.jobStatus);
+    log.debug(`getVisibleJobsForCompany(${companyId}) Status-Filter ${store.state.filters.jobStatus}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => ({ id: j.id, status: j.status })), all: allJobs.map(j => ({ id: j.id, status: j.status })) });
     return visible;
   }
   
@@ -249,20 +239,21 @@ const getVisibleJobsForCompany = (companyId) => {
  * Priority:
  * 1. Suche in lokal gecachten Jobs
  * 2. Fallback zu allJobsForFilter vom Backend
+ * ✨ STORE INTEGRATION: Watch store.state.filters.jobId
  */
 const getJobElementForScroll = () => {
-  if (!props.filters?.jobId) return null;
+  if (!store.state.filters?.jobId) return null;
   
   // Finde den Job in den Daten
   for (const company of props.companies || []) {
     // Priority 1: Gecachte Jobs
     const cachedJobs = props.jobsMap?.[company.id] || [];
-    let job = cachedJobs.find(j => j.id === props.filters.jobId);
+    let job = cachedJobs.find(j => j.id === store.state.filters.jobId);
     
     // Priority 2: Backend Jobs
     if (!job) {
       const backendJobs = props.allJobsForFilter?.filter(j => j.companyId === company.id) || [];
-      job = backendJobs.find(j => j.id === props.filters.jobId);
+      job = backendJobs.find(j => j.id === store.state.filters.jobId);
     }
     
     if (job) {
@@ -274,8 +265,9 @@ const getJobElementForScroll = () => {
   return null;
 };
 
-// Watchers um initial state zu setzen
-import { watch } from 'vue';
+/**
+ * Watchers um initial state zu setzen
+ */
 watch(
   () => props.companies,
   (newCompanies) => {
@@ -292,10 +284,11 @@ watch(
  * Auto-Expand Firmen mit matchenden Jobs
  * Auto-Collapse Firmen ohne matchende Jobs
  * Auto-Scroll zum gefilterten Job
+ * ✨ STORE INTEGRATION: Watch store.state.filters statt props.filters
  * ============================================
  */
 watch(
-  [() => props.filters?.jobId, () => props.filters?.jobStatus],
+  [() => store.state.filters?.jobId, () => store.state.filters?.jobStatus],
   ([newJobId, newStatus]) => {
     log.debug('Watcher getriggert! Filter geändert:', { jobId: newJobId, status: newStatus });
     
@@ -379,9 +372,10 @@ watch(
 
 /**
  * TRACKING: editingCompanyId watch - zeige wenn edit mode aktiviert wird
+ * ✨ STORE INTEGRATION: Nutze store.state
  */
 watch(
-  () => editingCompanyId.value,
+  () => store.state.editingCompanyId,
   (newValue, oldValue) => {
     if (newValue && newValue !== oldValue) {
       const company = props.companies?.find(c => c.id === newValue);
@@ -398,10 +392,11 @@ watch(
  * Toggle Methods
  */
 const toggleCompany = (companyId) => {
-  if (expandedCompanies.value.has(companyId)) {
-    expandedCompanies.value.delete(companyId);
+  // ✨ STORE INTEGRATION: Nutze store.actions statt lokale Refs
+  if (store.getters.isCompanyExpanded(companyId)) {
+    store.collapseCompany(companyId);
   } else {
-    expandedCompanies.value.add(companyId);
+    store.expandCompany(companyId);
     // Wenn Firma expandiert wird, lade Jobs falls noch nicht geladen (lazy-loading)
     if (!props.jobsMap?.[companyId]) {
       emit('load-jobs', companyId);
@@ -410,10 +405,11 @@ const toggleCompany = (companyId) => {
 };
 
 const toggleJob = (jobId) => {
-  if (expandedJobs.value.has(jobId)) {
-    expandedJobs.value.delete(jobId);
+  // ✨ STORE INTEGRATION: Nutze store.actions statt lokale Refs
+  if (store.getters.isJobExpanded(jobId)) {
+    store.collapseJob(jobId);
   } else {
-    expandedJobs.value.add(jobId);
+    store.expandJob(jobId);
     // Wenn Job expandiert wird, lade Timeline falls noch nicht geladen
     const job = Object.values(props.jobsMap || {})
       .flat()
@@ -508,19 +504,23 @@ const deleteCommunication = (commId) => {
  * Address Create Handlers
  */
 const startCreateAddress = (companyId) => {
-  creatingAddressForCompanyId.value = companyId;
+  // ✨ STORE INTEGRATION
+  store.state.creatingAddressForCompanyId = companyId;
 };
 
 const cancelCreateAddress = () => {
-  creatingAddressForCompanyId.value = null;
+  // ✨ STORE INTEGRATION
+  store.state.creatingAddressForCompanyId = null;
 };
 
 const startCreateJobAddress = (jobId) => {
-  creatingAddressForJobId.value = jobId;
+  // ✨ STORE INTEGRATION
+  store.state.creatingAddressForJobId = jobId;
 };
 
 const cancelCreateJobAddress = () => {
-  creatingAddressForJobId.value = null;
+  // ✨ STORE INTEGRATION
+  store.state.creatingAddressForJobId = null;
 };
 
 /**
@@ -557,7 +557,8 @@ const assignAddressToJob = async (job, address) => {
     log.debug(`✅ Job ${job.id} erhielt Address ${address.id}`);
     
     // Schließe Dropdown
-    addressDropdownOpen.value[job.id] = false;
+    // ✨ STORE INTEGRATION
+    store.state.addressDropdownOpen[job.id] = false;
   } catch (err) {
     log.error('Fehler beim Zuweisen der Adresse:', err);
     alert('Fehler beim Zuweisen der Adresse: ' + (err.response?.data?.message || err.message));
@@ -566,9 +567,10 @@ const assignAddressToJob = async (job, address) => {
 
 /**
  * Toggle Address-Dropdown für einen Job
+ * ✨ STORE INTEGRATION
  */
 const toggleAddressDropdown = (jobId) => {
-  addressDropdownOpen.value[jobId] = !addressDropdownOpen.value[jobId];
+  store.state.addressDropdownOpen[jobId] = !store.state.addressDropdownOpen[jobId];
 };
 
 /**
@@ -613,7 +615,8 @@ const handleJobAddressUpdate = (job, updatedAddress) => {
   if (!updatedAddress) return;
   
   // 🚨 WICHTIG: Speichernen ob wir in CREATE-Mode waren BEVOR wir cancelCreate aufrufen!
-  const wasCreating = creatingAddressForJobId.value === job.id;
+  // ✨ STORE INTEGRATION
+  const wasCreating = store.state.creatingAddressForJobId === job.id;
   
   // 1. Wenn Create-Mode war: Close the form
   if (wasCreating) {
@@ -771,20 +774,24 @@ const handleJobAddressDelete = async (job) => {
  */
 
 const startCreateCompany = () => {
-  creatingCompanyId.value = true;
+  // ✨ STORE INTEGRATION
+  store.state.creatingCompanyId = true;
 };
 
 const cancelCreateCompany = () => {
-  creatingCompanyId.value = null;
+  // ✨ STORE INTEGRATION
+  store.state.creatingCompanyId = null;
 };
 
 const startEditCompany = (companyId) => {
   log.debug('🔵 [HierarchicalDataTree] startEditCompany() aufgerufen', { companyId });
-  editingCompanyId.value = companyId;
+  // ✨ STORE INTEGRATION
+  store.state.editingCompanyId = companyId;
 };
 
 const cancelEditCompany = () => {
-  editingCompanyId.value = null;
+  // ✨ STORE INTEGRATION
+  store.state.editingCompanyId = null;
 };
 
 const handleCompanyUpdate = (company) => {
@@ -868,16 +875,18 @@ const handleCompanyDelete = async (companyId) => {
 
 /**
  * Starte Create-Mode für neuen Job
+ * ✨ STORE INTEGRATION
  */
 const startCreateJob = (companyId) => {
-  creatingJobForCompanyId.value = companyId;
+  store.state.creatingJobForCompanyId = companyId;
 };
 
 /**
  * Abbreche Create-Mode für neuen Job
+ * ✨ STORE INTEGRATION
  */
 const cancelCreateJob = () => {
-  creatingJobForCompanyId.value = null;
+  store.state.creatingJobForCompanyId = null;
 };
 
 /**
@@ -997,36 +1006,34 @@ const handleJobDelete = async (jobId, companyId) => {
 
 /**
  * Computed: ist Company expandiert?
+ * ✨ STORE INTEGRATION: Nutze store getters
  */
-const isCompanyExpanded = (companyId) =>
-  expandedCompanies.value.has(companyId);
-const isJobExpanded = (jobId) => expandedJobs.value.has(jobId);
+const isCompanyExpanded = (companyId) => store.getters.isCompanyExpanded(companyId);
+const isJobExpanded = (jobId) => store.getters.isJobExpanded(jobId);
 const isAddressExpanded = (addressId) =>
-  expandedAddresses.value.has(addressId);
+  store.state.expandedAddresses.has(addressId);
 
 /**
  * Toggle Adressenliste für eine Firma
  */
 const toggleAddressListForCompany = (companyId) => {
-  if (expandedAddressListsByCompanyId.value.has(companyId)) {
-    expandedAddressListsByCompanyId.value.delete(companyId);
-  } else {
-    expandedAddressListsByCompanyId.value.add(companyId);
-  }
+  // ✨ STORE INTEGRATION
+  store.toggleAddressList(companyId);
 };
 
 const isAddressListShown = (companyId) =>
-  expandedAddressListsByCompanyId.value.has(companyId);
+  store.getters.isAddressListShown(companyId);
 
 /**
  * Toggle Jobsliste für eine Firma
  * Lädt die vollständigen Job-Daten wenn nötig (mit addressId, communicationCount, etc.)
  */
 const toggleJobsListForCompany = (companyId) => {
-  if (expandedJobsListsByCompanyId.value.has(companyId)) {
-    expandedJobsListsByCompanyId.value.delete(companyId);
+  // ✨ STORE INTEGRATION
+  if (store.getters.isJobsListShown(companyId)) {
+    store.state.expandedJobsListsByCompanyId.delete(companyId);
   } else {
-    expandedJobsListsByCompanyId.value.add(companyId);
+    store.showJobsList(companyId);
     // Lade Jobs wenn noch nicht im Cache
     if (!props.jobsMap?.[companyId]) {
       emit('load-jobs', companyId);
@@ -1035,30 +1042,32 @@ const toggleJobsListForCompany = (companyId) => {
 };
 
 const isJobsListShown = (companyId) =>
-  expandedJobsListsByCompanyId.value.has(companyId);
+  store.getters.isJobsListShown(companyId);
 
 /**
  * Toggle Addressenliste für einen Job
  */
 const toggleAddressListForJob = (jobId) => {
-  if (expandedAddressListsByJobId.value.has(jobId)) {
-    expandedAddressListsByJobId.value.delete(jobId);
+  // ✨ STORE INTEGRATION
+  if (store.state.expandedAddressListsByJobId.has(jobId)) {
+    store.state.expandedAddressListsByJobId.delete(jobId);
   } else {
-    expandedAddressListsByJobId.value.add(jobId);
+    store.state.expandedAddressListsByJobId.add(jobId);
   }
 };
 
 const isAddressListShownForJob = (jobId) =>
-  expandedAddressListsByJobId.value.has(jobId);
+  store.state.expandedAddressListsByJobId.has(jobId);
 
 /**
  * Toggle Kommunikationsliste für einen Job
  */
 const toggleCommunicationsListForJob = (jobId) => {
-  if (expandedCommunicationsListsByJobId.value.has(jobId)) {
-    expandedCommunicationsListsByJobId.value.delete(jobId);
+  // ✨ STORE INTEGRATION
+  if (store.getters.isCommunicationsListShown(jobId)) {
+    store.state.expandedCommunicationsListsByJobId.delete(jobId);
   } else {
-    expandedCommunicationsListsByJobId.value.add(jobId);
+    store.showCommunicationsList(jobId);
     // Wenn Kommunikationen expandiert werden, lade Timeline falls noch nicht geladen
     if (!props.timelinesMap?.[jobId]) {
       emit('load-timeline', jobId);
@@ -1067,7 +1076,7 @@ const toggleCommunicationsListForJob = (jobId) => {
 };
 
 const isCommunicationsListShown = (jobId) =>
-  expandedCommunicationsListsByJobId.value.has(jobId);
+  store.getters.isCommunicationsListShown(jobId);
 
 const isCommunicationExpanded = (commId) =>
   expandedCommunications.value.has(commId);
@@ -1153,7 +1162,8 @@ const isTimelineLoading = (jobId) => {
           />
 
           <!-- Create neue Adresse Button + Form -->
-          <div v-if="!creatingAddressForCompanyId" class="create-address-button">
+          <!-- ✨ STORE INTEGRATION -->
+          <div v-if="!store.state.creatingAddressForCompanyId" class="create-address-button">
             <button
               class="btn btn-sm btn-info"
               @click.stop="startCreateAddress(company.id)"
@@ -1163,8 +1173,9 @@ const isTimelineLoading = (jobId) => {
           </div>
 
           <!-- Create neue Adresse Form (wenn active) -->
+          <!-- ✨ STORE INTEGRATION -->
           <AddressItem
-            v-if="creatingAddressForCompanyId === company.id"
+            v-if="store.state.creatingAddressForCompanyId === company.id"
             :key="`create-${company.id}`"
             :address="null"
             :parent-type="'company'"
@@ -1254,23 +1265,24 @@ const isTimelineLoading = (jobId) => {
                 - Adressenliste ist expanded
                 - Kein addressId vorhanden (max 1 Adresse pro Job)
                 - Nicht gerade im Create-Mode für eine Adresse
+                ✨ STORE INTEGRATION
               -->
               <div 
-                v-if="isAddressListShownForJob(job.id) && !job.addressId && creatingAddressForJobId !== job.id"
+                v-if="isAddressListShownForJob(job.id) && !job.addressId && store.state.creatingAddressForJobId !== job.id"
                 class="address-dropdown-container ms-2 mb-2"
               >
                 <!-- Dropdown Button -->
                 <button
                   class="btn btn-sm btn-outline-secondary dropdown-toggle"
                   @click="toggleAddressDropdown(job.id)"
-                  :aria-expanded="addressDropdownOpen[job.id] ? 'true' : 'false'"
+                  :aria-expanded="store.state.addressDropdownOpen[job.id] ? 'true' : 'false'"
                 >
                   📍 Adresse hinzufügen
                 </button>
 
                 <!-- Dropdown Menu (mit Firmenadressen + Create-Option) -->
                 <div 
-                  v-if="addressDropdownOpen[job.id]"
+                  v-if="store.state.addressDropdownOpen[job.id]"
                   class="dropdown-menu show"
                 >
                   <!-- Existierende Firmenadressen -->
@@ -1292,7 +1304,7 @@ const isTimelineLoading = (jobId) => {
                   <button
                     type="button"
                     class="dropdown-item"
-                    @click="startCreateJobAddress(job.id); addressDropdownOpen[job.id] = false;"
+                    @click="startCreateJobAddress(job.id); store.state.addressDropdownOpen[job.id] = false;"
                   >
                     ➕ Neue Adresse erstellen
                   </button>
@@ -1302,9 +1314,10 @@ const isTimelineLoading = (jobId) => {
               <!-- 
                 Job Address Create Form
                 Wird inline angezeigt wenn Benutzer "+ Adresse hinzufügen" klickt und Adressenliste expanded
+                ✨ STORE INTEGRATION
               -->
               <AddressItem
-                v-if="isAddressListShownForJob(job.id) && creatingAddressForJobId === job.id"
+                v-if="isAddressListShownForJob(job.id) && store.state.creatingAddressForJobId === job.id"
                 :address="{}"
                 :parent-type="'job'"
                 :parent-id="job.id"
