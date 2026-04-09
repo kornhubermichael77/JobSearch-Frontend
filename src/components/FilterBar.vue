@@ -21,11 +21,30 @@ import JobFilterOption from './JobFilterOption.vue';
 import { createLogger } from '@/utils/logger.js';
 import { FILTER_LABELS } from '@/constants';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useAppStore } from '@/stores';
 
 const log = createLogger('[FilterBar]');
 
+/**
+ * ============================================
+ * Store Integration
+ * ============================================
+ * 
+ * WICHTIG: FilterBar nutzt jetzt den centralized Store!
+ * - Alle Filter-Änderungen → store.setFilter()
+ * - Kein emit mehr nötig
+ * - Keine Props für filters mehr nötig (nutzen store.state.filters)
+ * 
+ * Das bedeutet: Alle Komponenten die FilterBar benutzen, erhalten
+ * Filter-Updates automatisch über den Store - ohne Props/Emit
+ */
+const store = useAppStore();
+
+/**
+ * Props jetzt nur noch für Read-Only Daten (Companies, JobStatuses, etc.)
+ * NOT für Filters - die kommen vom Store!
+ */
 const props = defineProps({
-  filters: PropValidators.filters,
   companies: PropValidators.arrayOfCompanies,
   currentCompany: {
     type: Object,
@@ -36,15 +55,23 @@ const props = defineProps({
   jobStatuses: PropValidators.arrayOfStrings,
 });
 
-const emit = defineEmits([
-  'update:companyId',
-  'update:jobId',
-  'update:jobStatus',
-  'reset',
-]);
+/**
+ * ✅ EMIT ENTFERNT! Nutzen jetzt Store direkt
+ * 
+ * Alte Emits:
+ * - 'update:companyId'
+ * - 'update:jobId'
+ * - 'update:jobStatus'
+ * - 'reset'
+ * 
+ * Neue Approach:
+ * - store.setFilter('jobId', value)
+ * - store.setFilter('jobStatus', value)
+ * - store.resetFilters()
+ */
 
 /**
- * Smart Job-Filtering:
+ * Smart Job-Filtering - JETZT MIT STORE!
  * - Wenn companyId Filter aktiv: nur Jobs dieser Firma
  * - Wenn jobStatus Filter aktiv: nur Jobs mit diesem Status
  * - Kombiniert beide Filter (AND-Logic)
@@ -71,31 +98,41 @@ const visibleJobsForDropdown = computed(() => {
 
   let filtered = availableJobs;
 
-  // Filter nach Company (wenn ausgewählt)
-  if (props.filters?.companyId) {
-    filtered = filtered.filter(job => job.companyId === props.filters.companyId);
+  // Filter nach Company (wenn ausgewählt) - JETZT VON STORE!
+  if (store.state.filters.jobId) {
+    // WICHTIG: Bei jobId Filter zeigen wir NUR diesen einen Job
+    filtered = filtered.filter(job => job.id === store.state.filters.jobId);
+    log.debug('[FilterBar] 💼 Nach Job ID gefiltert:', {
+      jobId: store.state.filters.jobId,
+      before: availableJobs.length,
+      after: filtered.length
+    });
+  } else if (store.state.filters.companyId) {
+    // Wenn KEINE parteiliche jobId: filtere nach Company
+    filtered = filtered.filter(job => job.companyId === store.state.filters.companyId);
     log.debug('[FilterBar] 🏢 Nach Company gefiltert:', {
-      companyId: props.filters.companyId,
+      companyId: store.state.filters.companyId,
       before: availableJobs.length,
       after: filtered.length
     });
   }
 
-  // Filter nach Job-Status (wenn ausgewählt)
-  if (props.filters?.jobStatus) {
-    filtered = filtered.filter(job => job.status === props.filters.jobStatus);
+  // Filter nach Job-Status (wenn ausgewählt) - JETZT VON STORE!
+  if (store.state.filters.jobStatus) {
+    filtered = filtered.filter(job => job.status === store.state.filters.jobStatus);
     log.debug('[FilterBar] 📊 Nach Status gefiltert:', {
-      jobStatus: props.filters.jobStatus,
+      jobStatus: store.state.filters.jobStatus,
       before: availableJobs.length,
       after: filtered.length
     });
   }
 
-  log.debug('[FilterBar] ✅ visibleJobsForDropdown berechnet:', {
+  log.debug('[FilterBar] ✅ visibleJobsForDropdown berechnet (via Store):', {
     source: props.allJobsForFilter?.length > 0 ? 'allJobsForFilter' : 'jobs fallback',
     totalAvailable: availableJobs.length,
-    companyFilter: props.filters?.companyId ? `${props.filters.companyId}` : 'none',
-    statusFilter: props.filters?.jobStatus ? `${props.filters.jobStatus}` : 'none',
+    jobIdFilter: store.state.filters.jobId ? `${store.state.filters.jobId}` : 'none',
+    companyFilter: store.state.filters.companyId ? `${store.state.filters.companyId}` : 'none',
+    statusFilter: store.state.filters.jobStatus ? `${store.state.filters.jobStatus}` : 'none',
     resultCount: filtered.length,
     samples: filtered.slice(0, 3).map(j => ({ id: j.id, source: j.source }))
   });
@@ -104,20 +141,56 @@ const visibleJobsForDropdown = computed(() => {
 });
 
 /**
- * Handler für Filter-Änderungen
- * Diese Methoden triggen die parent Component um Daten zu laden
+ * ============================================
+ * Filter Handler - JETZT MIT STORE!
+ * ============================================
+ * 
+ * Diese Methoden setzen Filter direkt im Store
+ * statt über emit Events nach oben zu bubbler
+ * 
+ * Vorteil: Alle Komponenten die den Store nutzen,
+ * kriegen Updates automatisch!
  */
 
+/**
+ * Company Filter setzen
+ * 
+ * Wenn User eine Company auswählt:
+ * 1. Setze companyId Filter im Store
+ * 2. Jobsliste wird automatisch gefiltert (via computed)
+ * 3. Alle Komponenten sehen die Änderung
+ */
 const handleCompanyChange = (companyId) => {
-  emit('update:companyId', companyId);
+  log.debug(`🏢 Company Filter geändert: ${companyId}`);
+  store.setFilter('companyId', companyId);
 };
 
+/**
+ * Job Filter setzen
+ * 
+ * Wenn User einen Job auswählt:
+ * 1. Setze jobId Filter im Store
+ * 2. Dies wird vom Parent triggern, die Jobs für diese Company zu laden
+ */
 const handleJobChange = (jobId) => {
-  emit('update:jobId', jobId);
+  log.debug(`💼 Job Filter geändert: ${jobId}`);
+  store.setFilter('jobId', jobId);
 };
 
+/**
+ * Job-Status Filter setzen
+ */
 const handleJobStatusChange = (status) => {
-  emit('update:jobStatus', status);
+  log.debug(`📊 Job-Status Filter geändert: ${status}`);
+  store.setFilter('jobStatus', status);
+};
+
+/**
+ * Reset Button - Alle Filter löschen
+ */
+const handleResetFilters = () => {
+  log.debug('🔄 Alle Filter zurückgesetzt');
+  store.resetFilters();
 };
 
 /**
@@ -167,13 +240,18 @@ watch(() => props.allJobsForFilter, (newJobs) => {
 }, { deep: false });
 
 /**
- * Watcher: Beobachte Filter Änderungen
+ * Watcher: Beobachte Store Filters auf Änderungen
+ * WICHTIG: Nutze jetzt store.state.filters statt props.filters!
  */
-watch(() => props.filters, (newFilters) => {
-  log.debug('[FilterBar] 👁️ Watcher triggered: filters changed:', {
+watch(() => store.state.filters, (newFilters) => {
+  log.debug('[FilterBar] 👁️ Store Filter geändert (via Store Watcher):', {
     companyId: newFilters?.companyId,
+    jobId: newFilters?.jobId,
     jobStatus: newFilters?.jobStatus,
-    jobId: newFilters?.jobId
+    person: newFilters?.person,
+    type: newFilters?.type,
+    status: newFilters?.status,
+    fromDate: newFilters?.fromDate
   });
 }, { deep: true });
 </script>
@@ -190,7 +268,7 @@ watch(() => props.filters, (newFilters) => {
           <select
             id="filter-company"
             :class="filterClass"
-            :value="filters.companyId || ''"
+            :value="store.state.filters.companyId || ''"
             :placeholder="FILTER_LABELS.global.company.placeholder"
             @change="(e) => handleCompanyChange(e.target.value ? Number(e.target.value) : null)"
           >
@@ -214,10 +292,10 @@ watch(() => props.filters, (newFilters) => {
               @click="showJobDropdown = !showJobDropdown"
               :aria-expanded="showJobDropdown"
             >
-              <span v-if="!filters.jobId" class="text-muted">— Alle Jobs —</span>
+              <span v-if="!store.state.filters.jobId" class="text-muted">— Alle Jobs —</span>
               <span v-else>
                 {{
-                  visibleJobsForDropdown.find(j => j.id === filters.jobId)?.source ||
+                  visibleJobsForDropdown.find(j => j.id === store.state.filters.jobId)?.source ||
                   '(Job nicht gefunden)'
                 }}
               </span>
@@ -234,7 +312,7 @@ watch(() => props.filters, (newFilters) => {
                 <a
                   href="#"
                   class="dropdown-item"
-                  :class="{ active: !filters.jobId }"
+                  :class="{ active: !store.state.filters.jobId }"
                   @click.prevent="handleJobChange(null)"
                 >
                   — Alle Jobs —
@@ -248,7 +326,7 @@ watch(() => props.filters, (newFilters) => {
                 <a
                   href="#"
                   class="dropdown-item job-option"
-                  :class="{ active: filters.jobId === job.id }"
+                  :class="{ active: store.state.filters.jobId === job.id }"
                   @click.prevent="handleJobChange(job.id)"
                 >
                   <JobFilterOption :job="job" />
@@ -264,7 +342,7 @@ watch(() => props.filters, (newFilters) => {
           <select
             id="filter-job-status"
             :class="filterClass"
-            :value="filters.jobStatus || ''"
+            :value="store.state.filters.jobStatus || ''"
             :placeholder="FILTER_LABELS.global.jobStatus.placeholder"
             @change="(e) => handleJobStatusChange(e.target.value || null)"
           >
@@ -279,7 +357,7 @@ watch(() => props.filters, (newFilters) => {
         <div class="filter-item filter-reset">
           <button
             class="btn btn-sm btn-outline-secondary w-100 mt-2"
-            @click="$emit('reset')"
+            @click="handleResetFilters"
             title="Alle Filter zurücksetzen"
           >
             🔄 Reset

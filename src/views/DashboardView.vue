@@ -190,17 +190,13 @@ const handleLogout = () => {
     <!-- ============================================ -->
     <div class="filter-section sticky-top" v-if="showFilters">
       <div class="container-fluid">
+        <!-- ✨ FilterBar jetzt mit Store Integration: keine Props/Emit mehr nötig! -->
         <FilterBar
-          :filters="filters"
           :companies="companies"
           :jobs="currentJobs"
           :current-company="currentCompany"
           :all-jobs-for-filter="allJobsForFilter"
           :job-statuses="jobStatuses"
-          @update:companyId="handleCompanyChange"
-          @update:jobId="handleJobChange"
-          @update:jobStatus="handleJobStatusChange"
-          @reset="handleReset"
         />
       </div>
     </div>
