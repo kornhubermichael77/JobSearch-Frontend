@@ -58,14 +58,38 @@ const log = createLogger('[HierarchicalDataTree]');
  * ============================================
  * STORE - Centralized State (Phase 2.2a)
  * ============================================
- * 
- * ✨ Alle UI-States sind jetzt im Store:
- *    - Expand/Collapse States (Company, Job, Address)
- *    - Filter States (jobId, jobStatus, company)
- *    - Create/Edit Modes
- *    - Form States
  */
 const store = useAppStore();
+
+/**
+ * ============================================
+ * COMPUTED: Sichtbare Companies (gefiltert)
+ * ============================================
+ * 
+ * Wenn companyId Filter gesetzt:
+ *   → Zeige NUR die gefilterte Firma
+ * Wenn kein Filter:
+ *   → Zeige ALLE Firmen
+ */
+const visibleCompanies = computed(() => {
+  // Wenn kein companyId Filter → alle Firmen zeigen
+  if (!store.state.filters?.companyId) {
+    return props.companies || [];
+  }
+
+  // Filter aktiv: Nur die gefilterte Firma zeigen
+  const filtered = (props.companies || []).filter(
+    c => c.id === store.state.filters.companyId
+  );
+
+  log.debug('🔍 Companies gefiltert:', {
+    totalAvailable: props.companies?.length || 0,
+    filteredCount: filtered.length,
+    companyIdFilter: store.state.filters.companyId,
+  });
+
+  return filtered;
+});
 
 /**
  * ============================================
@@ -230,15 +254,22 @@ const handleCompanyDelete = async (companyId) => {
  */
 
 /**
- * Watcher: Filter jobId oder jobStatus geändert
+ * Watcher: Filter companyId / jobId / jobStatus geändert
  * → Auto-expand Company + Job + scroll
+ * 
+ * SZENARIEN:
+ * 1️⃣ Nur companyId: Firma expandieren
+ * 2️⃣ companyId + jobId: Firma + Job expandieren + scroll
+ * 3️⃣ Nur jobId: Firma suchen → expandieren + scroll
  */
 watch(
-  [() => store.state.filters?.jobId, () => store.state.filters?.jobStatus],
-  ([newJobId, newStatus]) => {
-    if (!newJobId && !newStatus) return;
+  [() => store.state.filters?.companyId, () => store.state.filters?.jobId, () => store.state.filters?.jobStatus],
+  ([newCompanyId, newJobId, newStatus]) => {
+    // 🚪 EXIT: Kein Filter gesetzt
+    if (!newCompanyId && !newJobId && !newStatus) return;
 
     log.debug('🎯 Filter geändert - Auto-expand Logic triggered', {
+      companyId: newCompanyId,
       jobId: newJobId,
       status: newStatus,
     });
@@ -246,48 +277,77 @@ watch(
     if (!props.companies) return;
 
     /**
-     * 1️⃣ FIND TARGET: Finde die Firma die diesen Job hat
+     * 1️⃣ FIND TARGET COMPANY
      */
-    const targetCompanyId = props.allJobsForFilter?.find(
-      j => j.id === newJobId
-    )?.companyId;
+    let targetCompanyId = newCompanyId;
+
+    // Wenn nur jobId gesetzt (keine companyId), finde die Firma des Jobs
+    if (!targetCompanyId && newJobId) {
+      targetCompanyId = props.allJobsForFilter?.find(
+        j => j.id === newJobId
+      )?.companyId;
+
+      if (!targetCompanyId) {
+        log.warn('⚠️ Keine Company gefunden für Job:', newJobId);
+        return;
+      }
+    }
 
     if (!targetCompanyId) {
-      log.warn('⚠️ Keine Company gefunden für Job:', newJobId);
+      log.debug('⚠️ Kein Filter Ziel (companyId/jobId)');
       return;
     }
 
     /**
-     * 2️⃣ EXPAND: Company + Jobs expandieren
+     * 2️⃣ EXPAND COMPANY
+     * Immer die Company expandieren wenn Filter gesetzt
      */
     store.expandCompany(targetCompanyId);
-    store.showJobsList(targetCompanyId);
+    log.debug('✅ Company expandiert:', targetCompanyId);
 
-    if (newJobId) {
-      store.expandJob(newJobId);
+    /**
+     * 3️⃣ SHOW JOBS LIST (wenn nötig)
+     * Wenn jobId Filter oder Job gefunden wurde → Jobs-Liste auch zeigen
+     */
+    if (newJobId || props.allJobsForFilter?.some(j => j.companyId === targetCompanyId)) {
+      store.showJobsList(targetCompanyId);
+      log.debug('✅ Jobs-Liste expandiert für Company:', targetCompanyId);
     }
 
     /**
-     * 3️⃣ LOAD: Lade Jobs/Timeline falls nötig
+     * 4️⃣ EXPAND JOB (wenn jobId Filter gesetzt)
+     */
+    if (newJobId) {
+      store.expandJob(newJobId);
+      log.debug('✅ Job expandiert:', newJobId);
+    }
+
+    /**
+     * 5️⃣ LOAD DATA (falls nötig)
      */
     if (!props.jobsMap?.[targetCompanyId]) {
       emit('load-jobs', targetCompanyId);
+      log.debug('📥 Lade Jobs für Company:', targetCompanyId);
     }
 
     if (newJobId && !props.timelinesMap?.[newJobId]) {
       emit('load-timeline', newJobId);
+      log.debug('📥 Lade Timeline für Job:', newJobId);
     }
 
     /**
-     * 4️⃣ SCROLL: Scrolle zum gefilterten Job
+     * 6️⃣ SCROLL (wenn jobId Filter)
+     * Scrolle zum Job wenn einer gefiltert wurde
      */
-    nextTick(() => {
-      const jobElement = document.querySelector(`[data-job-id="${newJobId}"]`);
-      if (jobElement) {
-        jobElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        log.debug('✅ Scrolled zu Job:', newJobId);
-      }
-    });
+    if (newJobId) {
+      nextTick(() => {
+        const jobElement = document.querySelector(`[data-job-id="${newJobId}"]`);
+        if (jobElement) {
+          jobElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          log.debug('✅ Scrolled zu Job:', newJobId);
+        }
+      });
+    }
   },
   { immediate: true }
 );
@@ -324,10 +384,10 @@ watch(
          COMPANIES LIST
          ============================================ -->
 
-    <div v-if="companies && companies.length > 0" class="companies-list">
+    <div v-if="visibleCompanies && visibleCompanies.length > 0" class="companies-list">
       <!-- Company Loop: Rendere mit CompanyTree -->
       <CompanyTree
-        v-for="company in companies"
+        v-for="company in visibleCompanies"
         :key="company.id"
         :company="company"
         :jobs-map="jobsMap"
@@ -344,7 +404,6 @@ watch(
         @load-timeline="emit('load-timeline', $event)"
         @next-page="emit('next-page', $event)"
         @prev-page="emit('prev-page', $event)"
-        @edit-company="$event"
         @delete-company="handleCompanyDelete"
         @create-job="emit('create-job', $event)"
         @filter-by-job="emit('filter-by-job', $event)"
@@ -378,11 +437,16 @@ watch(
 
     <!-- ============================================
          EMPTY STATE
-         Wenn noch keine Companies vorhanden
+         Wenn noch keine Companies vorhanden oder Filter matcht keine
          ============================================ -->
 
     <div v-else class="empty-state text-center py-5">
-      <p class="text-muted">🏢 Noch keine Firmen vorhanden</p>
+      <p class="text-muted">
+        {{ store.state.filters?.companyId 
+          ? '🏢 Keine Firma mit diesem Filter gefunden' 
+          : '🏢 Noch keine Firmen vorhanden' 
+        }}
+      </p>
 
       <CompanyItem
         v-if="store.state.creatingCompanyId === true"

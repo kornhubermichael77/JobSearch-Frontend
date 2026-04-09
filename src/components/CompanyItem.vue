@@ -507,13 +507,15 @@ const cancelDelete = () => {
 
 .company-header {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 1rem;
   padding: 1rem;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   cursor: pointer;
   transition: background 0.2s;
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .company-header:hover {
@@ -529,6 +531,7 @@ const cancelDelete = () => {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  order: 1;
 }
 
 .toggle-btn {
@@ -552,6 +555,8 @@ const cancelDelete = () => {
  */
 .company-info {
   flex: 1;
+  order: 2;
+  min-width: 0;
 }
 
 .company-name {
@@ -642,12 +647,15 @@ const cancelDelete = () => {
 
 /**
  * RIGHT: Badges Section (Adressen Toggle + Jobs Badge)
+ * ⭐ WICHTIG: Badges sollten IMMER sichtbar sein!
  */
 .company-badges-section {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   flex-shrink: 0;
+  order: 3;
+  min-width: max-content;
 }
 
 .address-badge {
