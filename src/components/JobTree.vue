@@ -294,16 +294,15 @@ const handleCreateCommunication = () => {
          ============================================ -->
     <div v-if="isTimelineShown" class="timeline-section">
       <JobTimeline
-        :job="job"
-        :company="company"
-        :communications="timelinesMap?.[job.id] || []"
+        :job-id="job.id"
+        :timeline-data="timelinesMap?.[job.id]"
         :is-loading="loadingTimelineMap?.[job.id]"
         :communication-statuses="communicationStatuses"
         :communication-types="communicationTypes"
         :available-people="availablePeople"
-        @next-page="handleNextPage"
-        @prev-page="handlePrevPage"
-        @create-communication="handleCreateCommunication"
+        @load-page="(page) => emit('load-page', { jobId: job.id, page })"
+        @update="() => {}"
+        @delete="() => {}"
       />
     </div>
   </div>
