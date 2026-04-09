@@ -193,10 +193,17 @@ const handleJobStatusChange = (status) => {
 };
 
 /**
- * Reset Button - Alle Filter löschen
+ * Reset Button - Alle Filter + UI Zustand löschen
+ * 
+ * Triggeriert:
+ * ✅ Alle Filter zurückgesetzt (jobId, status, etc.)
+ * ✅ Alle Firmen zugeklappt
+ * ✅ Alle Jobs zugeklappt
+ * ✅ Alle Adressen zugeklappt
+ * ✅ Sauberer UI Zustand
  */
 const handleResetFilters = () => {
-  log.debug('🔄 Alle Filter zurückgesetzt');
+  log.debug('🔄 Reset geklickt - Filterte UND UI-State zurückgesetzt');
   store.resetFilters();
 };
 

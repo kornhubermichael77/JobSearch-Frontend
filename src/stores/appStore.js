@@ -300,11 +300,23 @@ const actions = {
 
   /**
    * Lösche alle Filter
-   * Beispiel: resetFilters()
+   * + Collapse alle Firmen, Jobs, Adressen
+   * 
+   * Wird aufgerufen von:
+   * 1. FilterBar Reset Button
+   * 2. Wenn User alle Filter zurücksetzen möchte
+   * 
+   * Sorgt für sauberen Zustand:
+   * - Alle Filter gelöscht (companyId, jobId, status, etc.)
+   * - Alle Expand-States gelöscht (geklappt)
+   * - UI Zustand reset
    */
   resetFilters() {
-    log.debug('🔄 Alle Filter zurückgesetzt');
+    log.debug('🔄 Alle Filter + UI Zustand zurückgesetzt');
+    
+    // 1️⃣ FILTER RESET - Alle Filter Felder auf null
     state.filters = {
+      companyId: null,
       jobId: null,
       jobStatus: null,
       person: null,
@@ -312,6 +324,20 @@ const actions = {
       status: null,
       fromDate: null,
     };
+
+    // 2️⃣ COLLAPSE ALL EXPAND STATES
+    // Sorgt dafür dass nach Reset alles zugeklappt ist
+    state.expandedCompanies.clear();
+    state.expandedJobs.clear();
+    state.expandedAddresses.clear();
+    state.expandedJobsListsByCompanyId.clear();
+
+    log.debug('✅ Alle Expand-States gelöscht (alles zugeklappt):', {
+      companiesCount: state.expandedCompanies.size,
+      jobsCount: state.expandedJobs.size,
+      addressesCount: state.expandedAddresses.size,
+      jobsListsCount: state.expandedJobsListsByCompanyId.size
+    });
   },
 
   /**
