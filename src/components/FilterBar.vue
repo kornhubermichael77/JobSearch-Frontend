@@ -19,6 +19,7 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import JobFilterOption from './JobFilterOption.vue';
 import { createLogger } from '@/utils/logger.js';
+import { FILTER_LABELS } from '@/constants';
 
 const log = createLogger('[FilterBar]');
 
@@ -181,14 +182,15 @@ watch(() => props.filters, (newFilters) => {
       <div class="filter-grid">
         <!-- 1️⃣ Firma -->
         <div class="filter-item">
-          <label for="filter-company" class="form-label small">Firma</label>
+          <label for="filter-company" class="form-label small">{{ FILTER_LABELS.global.company.icon }} {{ FILTER_LABELS.global.company.label }}</label>
           <select
             id="filter-company"
             :class="filterClass"
             :value="filters.companyId || ''"
+            :placeholder="FILTER_LABELS.global.company.placeholder"
             @change="(e) => handleCompanyChange(e.target.value ? Number(e.target.value) : null)"
           >
-            <option value="">— Alle Firmen —</option>
+            <option value="">{{ FILTER_LABELS.global.company.placeholder }}</option>
             <option v-for="company in companies" :key="company.id" :value="company.id">
               {{ company.name }}
             </option>
@@ -197,7 +199,7 @@ watch(() => props.filters, (newFilters) => {
 
         <!-- 1️⃣.5️⃣ Job (Bootstrap Dropdown mit Custom-Items) -->
         <div class="filter-item">
-          <label class="form-label small">Job</label>
+          <label class="form-label small">{{ FILTER_LABELS.global.job.icon }} {{ FILTER_LABELS.global.job.label }}</label>
           <div 
             ref="jobDropdownRef"
             class="dropdown filter-dropdown"
@@ -254,14 +256,15 @@ watch(() => props.filters, (newFilters) => {
 
         <!-- 2️⃣ Job-Status -->
         <div class="filter-item">
-          <label for="filter-job-status" class="form-label small">Job-Status</label>
+          <label for="filter-job-status" class="form-label small">{{ FILTER_LABELS.global.jobStatus.icon }} {{ FILTER_LABELS.global.jobStatus.label }}</label>
           <select
             id="filter-job-status"
             :class="filterClass"
             :value="filters.jobStatus || ''"
+            :placeholder="FILTER_LABELS.global.jobStatus.placeholder"
             @change="(e) => handleJobStatusChange(e.target.value || null)"
           >
-            <option value="">— Alle Status —</option>
+            <option value="">{{ FILTER_LABELS.global.jobStatus.placeholder }}</option>
             <option v-for="status in jobStatuses" :key="status" :value="status">
               {{ status }}
             </option>

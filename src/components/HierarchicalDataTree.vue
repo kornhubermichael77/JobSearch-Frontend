@@ -26,6 +26,7 @@ import CompanyItem from './CompanyItem.vue';
 import { addressApi, jobApi, companyApi } from '@/services/api.js';
 import { loadAddressForJob } from '@/composables/useData.js';
 import { createLogger } from '@/utils/logger.js';
+import { COMMUNICATION_TYPES, FILTER_LABELS } from '@/constants';
 
 const log = createLogger('[HierarchicalDataTree]');
 
@@ -71,6 +72,25 @@ const emit = defineEmits([
   'create-communication',
   'reset',
 ]);
+
+/**
+ * Computed: Communication Types mit Icons und Labels
+ * Konvertiere: ['MAIL', 'PHONE', ...] zu [{ value: 'MAIL', label: '📧 Email', ... }, ...]
+ */
+const communicationTypesWithLabels = computed(() => {
+  return props.communicationTypes.map(typeValue => {
+    const typeConfig = COMMUNICATION_TYPES[typeValue];
+    if (typeConfig) {
+      return {
+        value: typeValue,
+        label: `${typeConfig.icon} ${typeConfig.label}`,
+        icon: typeConfig.icon
+      };
+    }
+    // Fallback für unbekannte Types
+    return { value: typeValue, label: typeValue, icon: '🔧' };
+  });
+});
 
 /**
  * State für Expand/Collapse
@@ -1443,10 +1463,11 @@ const relaxCommFilters = (jobId, mode = 'all') => {
                     <select 
                       class="form-select form-select-sm"
                       :value="communicationFiltersByJob[job.id]?.person || ''"
+                      :placeholder="FILTER_LABELS.person.placeholder"
                       @change="setCommFilter(job.id, 'person', $event.target.value || null)"
                       title="Nach Person filtern"
                     >
-                      <option value="">👤 Person...</option>
+                      <option value="">{{ FILTER_LABELS.person.icon }} {{ FILTER_LABELS.person.placeholder }}</option>
                       <option v-for="person in props.availablePeople" :key="person" :value="person">
                         {{ person }}
                       </option>
@@ -1456,12 +1477,13 @@ const relaxCommFilters = (jobId, mode = 'all') => {
                     <select 
                       class="form-select form-select-sm"
                       :value="communicationFiltersByJob[job.id]?.type || ''"
+                      :placeholder="FILTER_LABELS.type.placeholder"
                       @change="setCommFilter(job.id, 'type', $event.target.value || null)"
                       title="Nach Kommunikationstyp filtern"
                     >
-                      <option value="">📞 Typ...</option>
-                      <option v-for="type in props.communicationTypes" :key="type" :value="type">
-                        {{ type }}
+                      <option value="">{{ FILTER_LABELS.type.icon }} {{ FILTER_LABELS.type.placeholder }}</option>
+                      <option v-for="type in communicationTypesWithLabels" :key="type.value" :value="type.value">
+                        {{ type.label }}
                       </option>
                     </select>
 
@@ -1469,10 +1491,11 @@ const relaxCommFilters = (jobId, mode = 'all') => {
                     <select 
                       class="form-select form-select-sm"
                       :value="communicationFiltersByJob[job.id]?.status || ''"
+                      :placeholder="FILTER_LABELS.status.placeholder"
                       @change="setCommFilter(job.id, 'status', $event.target.value || null)"
                       title="Nach Status filtern"
                     >
-                      <option value="">✓ Status...</option>
+                      <option value="">{{ FILTER_LABELS.status.icon }} {{ FILTER_LABELS.status.placeholder }}</option>
                       <option v-for="status in props.communicationStatuses" :key="status" :value="status">
                         {{ status }}
                       </option>
@@ -1572,12 +1595,12 @@ const relaxCommFilters = (jobId, mode = 'all') => {
                     >
                       <div class="menu-header">Kommunikationstyp auswählen:</div>
                       <button
-                        v-for="commType in props.communicationTypes"
-                        :key="commType"
+                        v-for="commType in communicationTypesWithLabels"
+                        :key="commType.value"
                         class="menu-item"
-                        @click="selectCommunicationType(commType)"
+                        @click="selectCommunicationType(commType.value)"
                       >
-                        <span class="label">{{ commType }}</span>
+                        <span class="label">{{ commType.label }}</span>
                       </button>
                       <button
                         class="menu-item cancel"
