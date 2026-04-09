@@ -20,16 +20,20 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import JobFilterOption from './JobFilterOption.vue';
 import { createLogger } from '@/utils/logger.js';
 import { FILTER_LABELS } from '@/constants';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[FilterBar]');
 
 const props = defineProps({
-  filters: Object, // filters reactive object
-  companies: Array,
-  currentCompany: Object,
-  jobs: Array, // Array von Jobs der aktuellen Firma
-  allJobsForFilter: Array, // ALLE Jobs für Dropdown (auch nicht geöffnete Firmen)
-  jobStatuses: Array,
+  filters: PropValidators.filters,
+  companies: PropValidators.arrayOfCompanies,
+  currentCompany: {
+    type: Object,
+    required: false,
+  },
+  jobs: PropValidators.arrayOfJobs,
+  allJobsForFilter: PropValidators.arrayOfJobs,
+  jobStatuses: PropValidators.arrayOfStrings,
 });
 
 const emit = defineEmits([

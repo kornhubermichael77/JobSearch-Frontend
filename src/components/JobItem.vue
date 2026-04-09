@@ -15,47 +15,27 @@ import { ref, reactive, nextTick, watch } from 'vue';
 import { jobApi } from '@/services/api.js';
 import { useData } from '@/composables/useData.js';
 import { createLogger } from '@/utils/logger.js';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[JobItem]');
 
 const props = defineProps({
   job: {
     type: Object,
-    default: null,  // null für create-mode
+    default: null,
   },
-  companyId: {
-    type: Number,
-    required: true,
-  },
-  isExpanded: {
-    type: Boolean,
-    default: false,
-  },
+  companyId: PropValidators.number,
+  isExpanded: PropValidators.booleanOptional,
   mode: {
     type: String,
     enum: ['view', 'edit', 'create'],
     default: 'view',
   },
-  jobStatuses: {
-    type: Array,
-    default: () => [],
-  },
-  hasAddress: {
-    type: Boolean,
-    default: false,  // Für View-Mode: hat dieser Job eine Adresse?
-  },
-  communicationsCount: {
-    type: Number,
-    default: 0,  // Für View-Mode: Anzahl der Kommunikationen
-  },
-  areAddressesExpanded: {
-    type: Boolean,
-    default: false,  // Für View-Mode: ist die Adresse gerade expanded?
-  },
-  areCommunicationsExpanded: {
-    type: Boolean,
-    default: false,  // Für View-Mode: sind die Kommunikationen gerade expanded?
-  },
+  jobStatuses: PropValidators.arrayOfStrings,
+  hasAddress: PropValidators.booleanOptional,
+  communicationsCount: PropValidators.numberOptional,
+  areAddressesExpanded: PropValidators.booleanOptional,
+  areCommunicationsExpanded: PropValidators.booleanOptional,
 });
 
 const emit = defineEmits(['toggle', 'update', 'delete', 'toggle-addresses', 'toggle-communications']);

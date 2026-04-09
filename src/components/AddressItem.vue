@@ -18,6 +18,7 @@ import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { addressApi, jobApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[AddressItem]');
 
@@ -31,14 +32,8 @@ const props = defineProps({
     enum: ['company', 'job'],
     required: true,
   },
-  parentId: {
-    type: Number,
-    required: true,
-  },
-  isExpanded: {
-    type: Boolean,
-    default: false,
-  },
+  parentId: PropValidators.number,
+  isExpanded: PropValidators.booleanOptional,
   mode: {
     type: String,
     enum: ['view', 'edit', 'create'],

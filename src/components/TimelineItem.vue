@@ -17,39 +17,24 @@ import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { communicationApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[TimelineItem]');
 
 const props = defineProps({
-  // Bei Edit-Mode: Kommunikation mit Daten
-  // Bei Create-Mode: null
   communication: {
     type: Object,
     default: null,
   },
-  isExpanded: {
-    type: Boolean,
-    default: false,
-  },
-  jobId: {
-    type: Number,
-    required: true,
-  },
-  communicationStatuses: {
-    type: Array,
-    default: () => [],
-  },
-  // ✨ NEW: Mode ('edit' oder 'create')
+  isExpanded: PropValidators.booleanOptional,
+  jobId: PropValidators.number,
+  communicationStatuses: PropValidators.arrayOfStrings,
   mode: {
     type: String,
     enum: ['edit', 'create'],
     default: 'edit',
   },
-  // ✨ NEW: Bei Create-Mode: welcher Typ wird erstellt
-  communicationType: {
-    type: String,
-    default: null,
-  },
+  communicationType: PropValidators.communicationType,
 });
 
 const emit = defineEmits(['toggle', 'edit', 'delete', 'update']);

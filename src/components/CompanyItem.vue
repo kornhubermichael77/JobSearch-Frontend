@@ -12,6 +12,7 @@
 import { ref, reactive, nextTick, watch } from 'vue';
 import { companyApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[CompanyItem]');
 
@@ -25,22 +26,10 @@ const props = defineProps({
     enum: ['view', 'edit', 'create'],
     default: 'view',
   },
-  isExpanded: {
-    type: Boolean,
-    default: false,  // Für View-Mode: ist die Firma gerade expanded?
-  },
-  jobCount: {
-    type: Number,
-    default: 0,  // Für View-Mode Badges: Anzahl der Jobs
-  },
-  areAddressesExpanded: {
-    type: Boolean,
-    default: false,  // Für View-Mode: sind die Adressen gerade expanded?
-  },
-  areJobsExpanded: {
-    type: Boolean,
-    default: false,  // Für View-Mode: sind die Jobs gerade expanded?
-  },
+  isExpanded: PropValidators.booleanOptional,
+  jobCount: PropValidators.numberOptional,
+  areAddressesExpanded: PropValidators.booleanOptional,
+  areJobsExpanded: PropValidators.booleanOptional,
 });
 
 const emit = defineEmits(['update', 'delete', 'cancel', 'toggle', 'edit-request', 'toggle-addresses', 'toggle-jobs']);

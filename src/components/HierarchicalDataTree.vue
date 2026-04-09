@@ -27,36 +27,22 @@ import { addressApi, jobApi, companyApi } from '@/services/api.js';
 import { loadAddressForJob } from '@/composables/useData.js';
 import { createLogger } from '@/utils/logger.js';
 import { COMMUNICATION_TYPES, FILTER_LABELS } from '@/constants';
+import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[HierarchicalDataTree]');
 
 const props = defineProps({
-  companies: Array,
-  jobsMap: Object, // { [companyId]: [jobs...] }
-  allJobsForFilter: Array, // ALLE Jobs vom Backend für Filter-Matching
-  timelinesMap: Object, // { [jobId]: timeline_data }
-  loadingJobsMap: Object,
-  loadingTimelineMap: Object,
-  filters: {
-    type: Object,
-    default: () => ({}),
-  },
-  communicationStatuses: {
-    type: Array,
-    default: () => [],
-  },
-  jobStatuses: {
-    type: Array,
-    default: () => [],
-  },
-  communicationTypes: {
-    type: Array,
-    default: () => [],
-  },
-  availablePeople: {
-    type: Array,
-    default: () => [],
-  },
+  companies: PropValidators.arrayOfCompanies,
+  jobsMap: PropValidators.loadingMap,
+  allJobsForFilter: PropValidators.arrayOfJobs,
+  timelinesMap: PropValidators.filters,
+  loadingJobsMap: PropValidators.loadingMap,
+  loadingTimelineMap: PropValidators.loadingMap,
+  filters: PropValidators.filters,
+  communicationStatuses: PropValidators.arrayOfStrings,
+  jobStatuses: PropValidators.arrayOfStrings,
+  communicationTypes: PropValidators.arrayOfStrings,
+  availablePeople: PropValidators.arrayOfStrings,
 });
 
 const emit = defineEmits([
