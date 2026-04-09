@@ -14,6 +14,7 @@
 
 import axios from 'axios';
 import { createLogger } from '@/utils/logger.js';
+import { errorHandler } from '@/utils/errorHandler.js';
 
 const log = createLogger('[API]');
 
@@ -31,15 +32,40 @@ const axiosInstance = axios.create({
 
 /**
  * Interceptor: Fehlerbehandlung zentralisiert
- * 401 (Unauthorized) = Session abgelaufen → zurück zu Login
+ * - 401 (Unauthorized) = Session abgelaufen → zurück zu Login
+ * - 400/422 = Validation Errors → Lass Client Error Handling durchführen
+ * - 5xx = Server Error → Log + propagate
  */
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       // Session fehlgeschlagen oder abgelaufen
+      log.warn('Unauthorized [401] - Session expired, redirecting to login');
       window.location.href = '/login';
     }
+
+    // Validation errors (400, 422): Pass to caller's catch block
+    if (error.response?.status === 400 || error.response?.status === 422) {
+      const { formErrors, globalError } = errorHandler.parseApiError(error);
+      log.debug(`Validation Error [${error.response.status}]:`, {
+        fields: Object.keys(formErrors),
+        message: globalError,
+      });
+      // Don't log error here - let caller decide what to do with validation errors
+    }
+
+    // Server errors: Log für debugging
+    if (error.response?.status >= 500) {
+      const context = errorHandler.createErrorContext(error);
+      log.error(`Server Error [${error.response.status}]:`, context);
+    }
+
+    // Network error: Log attempt
+    if (!error.response) {
+      log.error('Network Error:', { message: error.message });
+    }
+
     return Promise.reject(error);
   }
 );
