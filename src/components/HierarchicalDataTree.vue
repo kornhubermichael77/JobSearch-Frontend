@@ -444,6 +444,44 @@ watch(
     }
   }
 );
+
+/**
+ * Watcher: Job Filter gelöscht (auf "Alle Jobs" gesetzt)
+ * → Alle aufgeklappten Jobs automatisch zuklappen
+ * 
+ * SZENARIO:
+ * User klickt auf "— Alle Jobs —" Dropdown Option
+ * → jobId Filter wird auf null gesetzt
+ * → Diese Watcher triggert
+ * → expandedJobs.clear() → alle Jobs collapse
+ */
+watch(
+  () => store.state.filters?.jobId,
+  (newJobId, oldJobId) => {
+    /**
+     * ✋ TRIGGER nur wenn:
+     * - oldJobId war gesetzt (User hatte einen Job gefiltert)
+     * - newJobId ist jetzt null (User klickte "Alle Jobs")
+     */
+    if (oldJobId && !newJobId) {
+      log.debug('📭 Job Filter gelöscht (auf "Alle Jobs" gklickt) - Alle Jobs zuklappen', {
+        oldJobId,
+        newJobId,
+        expandedJobsBefore: store.state.expandedJobs.size
+      });
+
+      /**
+       * CLEAR: Alle Expanded Jobs
+       * Das collapsed automatisch alle offen Jobs
+       */
+      store.state.expandedJobs.clear();
+
+      log.debug('✅ Alle Jobs zugeklappt', {
+        expandedJobsAfter: store.state.expandedJobs.size
+      });
+    }
+  }
+);
 </script>
 
 <template>
