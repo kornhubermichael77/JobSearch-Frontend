@@ -347,14 +347,82 @@ watch(
 
     /**
      * 6️⃣ SCROLL (wenn jobId Filter)
-     * Scrolle zum Job wenn einer gefiltert wurde
+     * Scrolle zum gefilterten Job, aber mit Offset für fixed Header
+     * 
+     * PROBLEM: Ohne Offset würde der Job unter FilterBar verschwinden
+     * LÖSUNG: Berechne die Höhe von Header + FilterBar
+     * 
+     * BROWSER-KOMPATIBILITÄT:
+     * ✅ Modern (Chrome 69+, Firefox 68+): Nutze scroll-margin-top
+     * ✅ Alt (IE, Safari <): Fallback zu window.scrollTo()
      */
     if (newJobId) {
       nextTick(() => {
         const jobElement = document.querySelector(`[data-job-id="${newJobId}"]`);
-        if (jobElement) {
-          jobElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          log.debug('✅ Scrolled zu Job:', newJobId);
+        if (!jobElement) {
+          log.warn('⚠️ Job Element nicht gefunden:', newJobId);
+          return;
+        }
+
+        /**
+         * 1️⃣ BERECHNE OFFSET
+         * Finde die Höhe aller nicht-scrollenden Elemente:
+         * - .header-content (Logo, Buttons)
+         * - .filter-bar (die 7 Filter Dropdowns)
+         * + 20px Buffer für optische Abstände
+         */
+        const headerContent = document.querySelector('.header-content');
+        const filterBar = document.querySelector('.filter-bar');
+        
+        const headerHeight = headerContent?.offsetHeight || 0;
+        const filterBarHeight = filterBar?.offsetHeight || 0;
+        const totalOffset = headerHeight + filterBarHeight + 20;
+
+        log.debug('📏 Scroll Offset berechnet:', {
+          headerHeight,
+          filterBarHeight,
+          totalOffset,
+          jobId: newJobId
+        });
+
+        /**
+         * 2️⃣ VERSUCHE MODERNE METHODE (scroll-margin-top)
+         * Browser-Methode: CSS.supports() prüfen ob scroll-margin supported
+         */
+        let supportsScrollMargin = false;
+        try {
+          // CSS.supports() in modernen Browsern
+          supportsScrollMargin = CSS.supports('scroll-margin-top', '1px');
+        } catch (e) {
+          // Falls CSS.supports() nicht verfügbar → automatisch Fallback
+          supportsScrollMargin = false;
+        }
+
+        if (supportsScrollMargin) {
+          // ✅ MODERN: Nutze scroll-margin-top (sauberer & performanter)
+          jobElement.style.scrollMarginTop = totalOffset + 'px';
+          jobElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          log.debug('🎯 Scrolle mit scroll-margin-top (modern browser):', {
+            method: 'scroll-margin-top',
+            offset: totalOffset,
+            jobId: newJobId
+          });
+        } else {
+          // ⏮️ FALLBACK: Manuelles Scroll mit window.scrollTo (IE kompatibel)
+          // Berechne die absolute Position des Elements
+          const elementTop = jobElement.offsetTop;
+          const targetScrollTop = elementTop - totalOffset;
+          
+          window.scrollTo({
+            top: targetScrollTop,
+            behavior: 'smooth'
+          });
+          log.debug('🎯 Scrolle mit window.scrollTo (fallback):', {
+            method: 'window.scrollTo',
+            elementTop,
+            targetScrollTop,
+            jobId: newJobId
+          });
         }
       });
     }
