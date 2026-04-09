@@ -19,10 +19,10 @@
  */
 
 import { ref, computed, nextTick } from 'vue';
-import TimelineItem from './TimelineItem.vue';
 import AddressItem from './AddressItem.vue';
 import JobItem from './JobItem.vue';
 import CompanyItem from './CompanyItem.vue';
+import JobTimeline from './JobTimeline.vue';
 import { addressApi, jobApi, companyApi } from '@/services/api.js';
 import { loadAddressForJob } from '@/composables/useData.js';
 import { createLogger } from '@/utils/logger.js';
@@ -115,20 +115,9 @@ const expandedAddressListsByJobId = ref(new Set());
 const expandedCommunicationsListsByJobId = ref(new Set());
 
 /**
- * State für Frontend-Filtering von Kommunikationen (lokal pro Timeline)
- * Unabhängig von globalen Filtern - wird nur auf die sichtbaren Communications angewendet
- * 
- * Structure: { [jobId]: { person: null, type: null, status: null, fromDate: null } }
+ * Note: Communication filtering and creation moved to JobTimeline component
+ * This component now just manages Company/Job hierarchy
  */
-const communicationFiltersByJob = ref({});
-
-/**
- * State für Create-Mode einer neuen Kommunikation
- */
-const creatingCommunicationForJobId = ref(null);
-const selectedCommunicationType = ref(null);
-const showCommunicationTypeMenu = ref(false);
-const createCommButtonRefs = ref({});
 
 /**
  * State für Create-Mode einer neuen Adresse (bei Company)
@@ -488,25 +477,8 @@ const deleteCommunication = (commId) => {
 
 
 /**
- * Create Communication Handlers
+ * Note: Communication creation handled by JobTimeline component
  */
-const startCreateCommunication = (jobId) => {
-  creatingCommunicationForJobId.value = jobId;
-  selectedCommunicationType.value = null;
-  showCommunicationTypeMenu.value = true;
-};
-
-const selectCommunicationType = (type) => {
-  log.debug('Typ selected:', type);
-  selectedCommunicationType.value = type;
-  showCommunicationTypeMenu.value = false;
-};
-
-const cancelCreateCommunication = () => {
-  creatingCommunicationForJobId.value = null;
-  selectedCommunicationType.value = null;
-  showCommunicationTypeMenu.value = false;
-};
 
 /**
  * Address Create Handlers
@@ -992,7 +964,6 @@ const handleJobDelete = async (jobId, companyId) => {
     if (expandedAddressListsByJobId.value.has(jobId)) {
       expandedAddressListsByJobId.value.delete(jobId);
     }
-    delete communicationFiltersByJob.value[jobId];
     
   } catch (err) {
     log.error('❌ Fehler beim Löschen des Jobs:', err);
@@ -1102,122 +1073,8 @@ const isTimelineLoading = (jobId) => {
 };
 
 /**
- * ============================================
- * Communications Frontend-Filtering
- * ============================================
+ * Note: Communication filtering moved to JobTimeline & TimelineFilterPanel components
  */
-
-/**
- * Hole die Kommunikationen für einen Job mit Filterung angewendet
- * 
- * Filter werden lokal pro Job definiert in communicationFiltersByJob
- * - person: filtere nach Person
- * - type: filtere nach Kommunikationstyp
- * - status: filtere nach Status
- * - fromDate: filtere nach Datum ab X
- * 
- * Wenn kein Filter für einen Job gesetzt, werden alle Communications angezeigt
- */
-const getVisibleCommunicationsForJob = (jobId) => {
-  const timeline = getTimelineForJob(jobId);
-  if (!timeline?.content) {
-    return [];
-  }
-
-  let communications = timeline.content;
-  
-  // Hole die Filter für diesen Job (falls gesetzt)
-  const filters = communicationFiltersByJob.value[jobId] || {};
-  
-  // Keine Filter → alle anzeigen
-  if (!filters.person && !filters.type && !filters.status && !filters.fromDate) {
-    return communications;
-  }
-  
-  // Wende alle aktiven Filter an
-  communications = communications.filter(comm => {
-    // Filter: Person
-    if (filters.person) {
-      // Person kann in comm.person oder comm.mailPerson oder comm.telPerson sein
-      const personMatch = (
-        comm.person?.includes(filters.person) ||
-        comm.mailPerson?.includes(filters.person) ||
-        comm.telPerson?.includes(filters.person)
-      );
-      if (!personMatch) return false;
-    }
-    
-    // Filter: Type
-    if (filters.type && comm.type !== filters.type) {
-      return false;
-    }
-    
-    // Filter: Status
-    if (filters.status && comm.status !== filters.status) {
-      return false;
-    }
-    
-    // Filter: From Date (ISO date oder "2026-04-09")
-    if (filters.fromDate) {
-      const commDate = comm.date ? comm.date.substring(0, 10) : null;
-      if (!commDate || commDate < filters.fromDate) {
-        return false;
-      }
-    }
-    
-    return true;
-  });
-  
-  log.debug(`[Communications Filter] Job ${jobId}: ${communications.length} von ${timeline.content.length} Communications nach Filtern angezeigt`, {
-    filters: filters,
-    appliedFilters: Object.entries(filters).filter(([_, v]) => v).map(([k]) => k)
-  });
-  
-  return communications;
-};
-
-/**
- * Setze einen Filter für Communications eines Jobs
- * 
- * Usage: 
- * - setCommFilter(jobId, 'person', 'John')
- * - setCommFilter(jobId, 'type', 'PHONE')
- */
-const setCommFilter = (jobId, filterKey, value) => {
-  if (!communicationFiltersByJob.value[jobId]) {
-    communicationFiltersByJob.value[jobId] = {};
-  }
-  
-  communicationFiltersByJob.value[jobId][filterKey] = value || null;
-  log.debug(`[Communications Filter] Filter für Job ${jobId} gesetzt:`, {
-    filterKey,
-    value,
-    allFilters: communicationFiltersByJob.value[jobId]
-  });
-};
-
-/**
- * Lockere die Filter für einen Job auf (entferne sie)
- * z.B. nach Create/Update damit die neue Communication nicht ausgeblendet wird
- * 
- * Usage:
- * - relaxCommFilters(jobId) - entferne alle Filter für diesen Job
- * - relaxCommFilters(jobId, 'strict') - entferne nur 'strikte' Filter (nicht person/type)
- */
-const relaxCommFilters = (jobId, mode = 'all') => {
-  if (!communicationFiltersByJob.value[jobId]) return;
-  
-  if (mode === 'all') {
-    // Entferne ALLE Filter
-    communicationFiltersByJob.value[jobId] = {};
-    log.debug(`[Communications Filter] ✅ Alle Filter für Job ${jobId} gelockert!`);
-  } else if (mode === 'strict') {
-    // Entferne nur Status- und Date-Filter (behalte type/person)
-    communicationFiltersByJob.value[jobId].status = null;
-    communicationFiltersByJob.value[jobId].fromDate = null;
-    log.debug(`[Communications Filter] ✅ Strikte Filter für Job ${jobId} gelockert!`);
-  }
-};
 </script>
 
 <template>
@@ -1434,220 +1291,26 @@ const relaxCommFilters = (jobId, mode = 'all') => {
               />
 
               <!-- 
-                Timeline Container (Level 3)
+                Timeline Container (Level 3) - NEW: 3-Component Refactored
                 Nur rendern wenn Kommunikationen Badge geklickt wurde
+                Die neue JobTimeline-Komponente managt Filter + List automatisch
               -->
-              <div v-if="isCommunicationsListShown(job.id) && getTimelineForJob(job.id)" class="timeline-container ms-3">
-                <!-- Loading State -->
-                <div v-if="isTimelineLoading(job.id)" class="text-center py-2">
-                  <span class="spinner-border spinner-border-sm"></span>
-                  Lädt Kommunikationen...
-                </div>
-
-                <!-- 
-                  Communications Filter Controls - NOW AT THE BEGINNING!
-                  - Person, Type, Status, From Date
-                  - Mit "Löschen" Button um alle Filter zu resetten
-                -->
-                <div v-if="!isTimelineLoading(job.id)" class="communications-filter-controls">
-                  <div class="filter-group">
-                    <!-- Filter: Person -->
-                    <select 
-                      class="form-select form-select-sm"
-                      :value="communicationFiltersByJob[job.id]?.person || ''"
-                      :placeholder="FILTER_LABELS.person.placeholder"
-                      @change="setCommFilter(job.id, 'person', $event.target.value || null)"
-                      title="Nach Person filtern"
-                    >
-                      <option value="">{{ FILTER_LABELS.person.icon }} {{ FILTER_LABELS.person.placeholder }}</option>
-                      <option v-for="person in props.availablePeople" :key="person" :value="person">
-                        {{ person }}
-                      </option>
-                    </select>
-
-                    <!-- Filter: Type -->
-                    <select 
-                      class="form-select form-select-sm"
-                      :value="communicationFiltersByJob[job.id]?.type || ''"
-                      :placeholder="FILTER_LABELS.type.placeholder"
-                      @change="setCommFilter(job.id, 'type', $event.target.value || null)"
-                      title="Nach Kommunikationstyp filtern"
-                    >
-                      <option value="">{{ FILTER_LABELS.type.icon }} {{ FILTER_LABELS.type.placeholder }}</option>
-                      <option v-for="type in communicationTypesWithLabels" :key="type.value" :value="type.value">
-                        {{ type.label }}
-                      </option>
-                    </select>
-
-                    <!-- Filter: Status -->
-                    <select 
-                      class="form-select form-select-sm"
-                      :value="communicationFiltersByJob[job.id]?.status || ''"
-                      :placeholder="FILTER_LABELS.status.placeholder"
-                      @change="setCommFilter(job.id, 'status', $event.target.value || null)"
-                      title="Nach Status filtern"
-                    >
-                      <option value="">{{ FILTER_LABELS.status.icon }} {{ FILTER_LABELS.status.placeholder }}</option>
-                      <option v-for="status in props.communicationStatuses" :key="status" :value="status">
-                        {{ status }}
-                      </option>
-                    </select>
-
-                    <!-- Filter: From Date -->
-                    <input 
-                      type="date"
-                      class="form-control form-control-sm"
-                      :value="communicationFiltersByJob[job.id]?.fromDate || ''"
-                      @change="setCommFilter(job.id, 'fromDate', $event.target.value || null)"
-                      title="Ab Datum filtern"
-                    />
-
-                    <!-- Reset Button -->
-                    <button
-                      v-if="Object.values(communicationFiltersByJob[job.id] || {}).some(v => v)"
-                      class="btn btn-sm btn-outline-secondary"
-                      @click="relaxCommFilters(job.id)"
-                      title="Alle Filter zurücksetzen"
-                    >
-                      🔄 Löschen
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Timeline Items when loaded -->
-                <div v-if="!isTimelineLoading(job.id)" class="timeline-items">
-                  <!-- 
-                    CREATE Mode TimelineItem
-                    Wird am Anfang gerendert wenn Benutzer "+ Kommunikation" geklickt hat
-                  -->
-                  <TimelineItem
-                    v-if="creatingCommunicationForJobId === job.id && selectedCommunicationType"
-                    mode="create"
-                    :communication-type="selectedCommunicationType"
-                    :job-id="job.id"
-                    :is-expanded="true"
-                    :communication-statuses="props.communicationStatuses"
-                    @toggle="() => {}"
-                    @edit="() => {}"
-                    @update="(newComm) => {
-                      const timeline = getTimelineForJob(job.id);
-                      if (timeline && timeline.content) {
-                        timeline.content.unshift(newComm);
-                      }
-                      // ✅ Auto-Lockern: Nach Create sollte die neue Communication sichtbar sein
-                      relaxCommFilters(job.id, 'strict');
-                      cancelCreateCommunication();
-                    }"
-                    @delete="() => cancelCreateCommunication()"
-                  />
-
-                  <!-- 
-                    EDIT Mode TimelineItems
-                    Existierende Kommunikationen - gefiltert
-                  -->
-                  <TimelineItem
-                    v-for="(comm, index) in getVisibleCommunicationsForJob(job.id)"
-                    :key="comm.id ? `${job.id}-${comm.id}` : `${job.id}-temp-${index}`"
-                    mode="edit"
-                    :communication="comm"
-                    :job-id="job.id"
-                    :is-expanded="isCommunicationExpanded(comm.id)"
-                    :communication-statuses="props.communicationStatuses"
-                    @toggle="() => toggleCommunication(comm.id)"
-                    @edit="emit('edit-communication', comm)"
-                    @update="(updatedComm) => {
-                      updateCommunication(comm.id, updatedComm);
-                      // ✅ Auto-Lockern: Nach Update sollte die geänderte Communication sichtbar sein
-                      relaxCommFilters(job.id, 'strict');
-                    }"
-                    @delete="(commId) => {
-                      deleteCommunication(commId);
-                      emit('delete-communication', commId);
-                    }"
-                  />
-                </div>
-
-                <!-- 
-                  Timeline Controls: Pagination, Filter Buttons, Create Communication
-                -->
-                <div class="timeline-controls">
-                  <!-- Create Communication Button mit Dropdown -->
-                  <div class="btn-group" role="group">
-                    <button
-                      class="btn btn-sm btn-success"
-                      @click.stop="startCreateCommunication(job.id)"
-                    >
-                      + Kommunikation
-                    </button>
-
-                    <!-- Dropdown Menu für Kommunikationstyp-Auswahl -->
-                    <div
-                      v-if="creatingCommunicationForJobId === job.id && showCommunicationTypeMenu"
-                      class="communication-type-menu"
-                    >
-                      <div class="menu-header">Kommunikationstyp auswählen:</div>
-                      <button
-                        v-for="commType in communicationTypesWithLabels"
-                        :key="commType.value"
-                        class="menu-item"
-                        @click="selectCommunicationType(commType.value)"
-                      >
-                        <span class="label">{{ commType.label }}</span>
-                      </button>
-                      <button
-                        class="menu-item cancel"
-                        @click="cancelCreateCommunication"
-                      >
-                        ✕ Abbrechen
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Pagination Info -->
-                  <div v-if="getTimelineForJob(job.id)?.content?.length > 0" class="pagination-info">
-                    <small class="text-muted">
-                      Seite {{ (getTimelineForJob(job.id).currentPage || 0) + 1 }} /
-                      {{ getTimelineForJob(job.id).totalPages }}
-                    </small>
-                  </div>
-
-                  <!-- Pagination Buttons -->
-                  <span class="timeline-buttons">
-                    <button
-                      v-if="(getTimelineForJob(job.id).currentPage || 0) > 0"
-                      class="btn btn-sm btn-outline-secondary"
-                      @click="emit('prev-page', job.id)"
-                    >
-                      ← Vorherige
-                    </button>
-                    <button
-                      v-if="!getTimelineForJob(job.id).last"
-                      class="btn btn-sm btn-outline-secondary"
-                      @click="emit('next-page', job.id)"
-                    >
-                      Nächste →
-                    </button>
-                  </span>
-
-                  <!-- Filter Buttons -->
-                  <div class="timeline-filters">
-                    <button
-                      class="btn btn-sm btn-info"
-                      @click="emit('filter-by-company', company.id)"
-                      title="Filter auf diese Firma setzen"
-                    >
-                      🔍 Firma
-                    </button>
-                    <button
-                      class="btn btn-sm btn-info"
-                      @click="emit('filter-by-job', job.id)"
-                      title="Filter auf diesen Job setzen"
-                    >
-                      🔍 Job
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <JobTimeline
+                v-if="isCommunicationsListShown(job.id) && getTimelineForJob(job.id)"
+                :job-id="job.id"
+                :timeline-data="getTimelineForJob(job.id)"
+                :is-loading="isTimelineLoading(job.id)"
+                :available-people="props.availablePeople"
+                :communication-types="props.communicationTypes"
+                :communication-statuses="props.communicationStatuses"
+                class="ms-3"
+                @load-page="(pageNum) => emit('next-page', job.id)"
+                @update="(comm) => updateCommunication(comm.id, comm)"
+                @delete="(commId) => {
+                  deleteCommunication(commId);
+                  emit('delete-communication', commId);
+                }"
+              />
             </div>
 
             <!-- 
