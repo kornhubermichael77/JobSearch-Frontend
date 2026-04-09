@@ -6,6 +6,9 @@
  */
 
 import { generateMockCompanies, generateMockJobsForCompany, generateMockTimeline, generateMockEnums } from './mockData.js';
+import { createLogger } from './logger.js';
+
+const log = createLogger('[debugTest]');
 
 export const debugTest = {
   /**

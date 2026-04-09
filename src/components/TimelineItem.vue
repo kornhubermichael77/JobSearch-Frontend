@@ -16,6 +16,9 @@ import { computed, ref, reactive, nextTick, watch } from 'vue';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { communicationApi } from '@/services/api.js';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[TimelineItem]');
 
 const props = defineProps({
   // Bei Edit-Mode: Kommunikation mit Daten
@@ -360,7 +363,7 @@ const saveChanges = async () => {
     isEditMode.value = false;
   } catch (err) {
     errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    console.error('Save error:', err);
+    log.error('Save error:', err);
   } finally {
     isSaving.value = false;
   }

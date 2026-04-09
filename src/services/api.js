@@ -13,6 +13,9 @@
  */
 
 import axios from 'axios';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[API]');
 
 // WICHTIG: Relative URL damit Vite Proxy funktioniert!
 const API_URL = '/api';

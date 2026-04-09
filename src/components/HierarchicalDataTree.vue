@@ -25,6 +25,9 @@ import JobItem from './JobItem.vue';
 import CompanyItem from './CompanyItem.vue';
 import { addressApi, jobApi, companyApi } from '@/services/api.js';
 import { loadAddressForJob } from '@/composables/useData.js';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[HierarchicalDataTree]');
 
 const props = defineProps({
   companies: Array,
@@ -54,8 +57,6 @@ const props = defineProps({
     default: () => [],
   },
 });
-
-console.log('[Filter Debug] HierarchicalDataTree Props empfangen:', { filters: props.filters });
 
 const emit = defineEmits([
   'load-jobs',
@@ -185,21 +186,21 @@ const hasMatchingJobs = (company) => {
   const jobs = cachedJobs.length > 0 ? cachedJobs : backendJobs;
   
   if (jobs.length === 0) {
-    console.log(`[Filter Debug] Firma ${company.id} (${company.name}) - keine lokalen oder Backend-Jobs gefunden`);
+    log.debug(`Firma ${company.id} (${company.name}) - keine lokalen oder Backend-Jobs gefunden`);
     return false;
   }
   
   // Job-Filter aktiv → hat diese Firma den gefilterten Job
   if (props.filters?.jobId) {
     const hasMatch = jobs.some(j => j.id === props.filters.jobId);
-    console.log(`[Filter Debug] Firma ${company.id} (${company.name}) - Job-Filter ${props.filters.jobId}: ${hasMatch}`, { jobs: jobs.map(j => j.id), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
+    log.debug(`Firma ${company.id} (${company.name}) - Job-Filter ${props.filters.jobId}: ${hasMatch}`, { jobs: jobs.map(j => j.id), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
     return hasMatch;
   }
   
   // Status-Filter aktiv → hat diese Firma einen Job mit diesem Status
   if (props.filters?.jobStatus) {
     const hasMatch = jobs.some(j => j.status === props.filters.jobStatus);
-    console.log(`[Filter Debug] Firma ${company.id} (${company.name}) - Status-Filter ${props.filters.jobStatus}: ${hasMatch}`, { jobs: jobs.map(j => ({ id: j.id, status: j.status })), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
+    log.debug(`Firma ${company.id} (${company.name}) - Status-Filter ${props.filters.jobStatus}: ${hasMatch}`, { jobs: jobs.map(j => ({ id: j.id, status: j.status })), source: cachedJobs.length > 0 ? 'cache' : 'backend' });
     return hasMatch;
   }
   
@@ -226,21 +227,21 @@ const getVisibleJobsForCompany = (companyId) => {
   
   // Kein Filter aktiv → alle Jobs
   if (!props.filters?.jobId && !props.filters?.jobStatus) {
-    console.log(`[Filter Debug] getVisibleJobsForCompany(${companyId}) kein Filter: ${allJobs.length} Jobs (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`);
+    log.debug(`getVisibleJobsForCompany(${companyId}) kein Filter: ${allJobs.length} Jobs (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`);
     return allJobs;
   }
   
   // Job-Filter aktiv → nur dieser Job
   if (props.filters?.jobId) {
     const visible = allJobs.filter(j => j.id === props.filters.jobId);
-    console.log(`[Filter Debug] getVisibleJobsForCompany(${companyId}) Job-Filter ${props.filters.jobId}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => j.id), all: allJobs.map(j => j.id) });
+    log.debug(`getVisibleJobsForCompany(${companyId}) Job-Filter ${props.filters.jobId}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => j.id), all: allJobs.map(j => j.id) });
     return visible;
   }
   
   // Status-Filter aktiv → nur Jobs mit diesem Status
   if (props.filters?.jobStatus) {
     const visible = allJobs.filter(j => j.status === props.filters.jobStatus);
-    console.log(`[Filter Debug] getVisibleJobsForCompany(${companyId}) Status-Filter ${props.filters.jobStatus}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => ({ id: j.id, status: j.status })), all: allJobs.map(j => ({ id: j.id, status: j.status })) });
+    log.debug(`getVisibleJobsForCompany(${companyId}) Status-Filter ${props.filters.jobStatus}: ${visible.length} sichtbare Jobs von ${allJobs.length} (source: ${cachedJobs.length > 0 ? 'cache' : 'backend'})`, { visible: visible.map(j => ({ id: j.id, status: j.status })), all: allJobs.map(j => ({ id: j.id, status: j.status })) });
     return visible;
   }
   
@@ -301,25 +302,25 @@ watch(
 watch(
   [() => props.filters?.jobId, () => props.filters?.jobStatus],
   ([newJobId, newStatus]) => {
-    console.log('[Filter Debug] Watcher getriggert! Filter geändert:', { jobId: newJobId, status: newStatus });
+    log.debug('Watcher getriggert! Filter geändert:', { jobId: newJobId, status: newStatus });
     
     if (!props.companies) {
-      console.warn('[Filter Debug] ⚠️ props.companies nicht verfügbar!');
+      log.warn('props.companies nicht verfügbar!');
       return;
     }
     
     // WICHTIG: Nur expandieren wenn tatsächlich ein Filter aktiv ist
     // Wenn beide null → alle collapsed
     const filterActive = newJobId !== null || newStatus !== null;
-    console.log('[Filter Debug] Filter aktiv?', filterActive, { jobId: newJobId, status: newStatus });
+    log.debug('Filter aktiv?', filterActive, { jobId: newJobId, status: newStatus });
     
     if (!filterActive) {
-      console.log('[Filter Debug] ℹ️ Kein Filter aktiv → alle Companies werden zugeklappt');
+      log.debug('ℹ️ Kein Filter aktiv → alle Companies werden zugeklappt');
       expandedCompanies.value = new Set();
       return;
     }
     
-    console.log('[Filter Debug] Companies vorhanden:', props.companies.map(c => ({ id: c.id, name: c.name })));
+    log.debug('Companies vorhanden:', props.companies.map(c => ({ id: c.id, name: c.name })));
     
     // Berechne welche Firmen expanded sein sollen
     const newExpandedSet = new Set();
@@ -327,13 +328,13 @@ watch(
     for (const company of props.companies) {
       if (hasMatchingJobs(company)) {
         newExpandedSet.add(company.id);
-        console.log(`[Filter Debug] ✅ Firma ${company.id} ${company.name} wird EXPANDIERT`);
+        log.debug(`✅ Firma ${company.id} ${company.name} wird EXPANDIERT`);
       } else {
-        console.log(`[Filter Debug] ❌ Firma ${company.id} ${company.name} wird ZUGEKLAPPT`);
+        log.debug(`❌ Firma ${company.id} ${company.name} wird ZUGEKLAPPT`);
       }
     }
     
-    console.log('[Filter Debug] Neue expandedCompanies:', Array.from(newExpandedSet));
+    log.debug('Neue expandedCompanies:', Array.from(newExpandedSet));
     expandedCompanies.value = newExpandedSet;
     
     // Auto-Scroll zum gefilterten Job falls vorhanden
@@ -341,10 +342,10 @@ watch(
     nextTick(() => {
       const jobElement = getJobElementForScroll();
       if (jobElement) {
-        console.log(`[Filter Debug] ✅ Job-Element gefunden, scroll zu:`, jobElement);
+        log.debug(`✅ Job-Element gefunden, scroll zu:`, jobElement);
         jobElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } else {
-        console.log('[Filter Debug] ⚠️ Kein Job-Element für Scroll gefunden');
+        log.debug('⚠️ Kein Job-Element für Scroll gefunden');
       }
     });
   },
@@ -359,7 +360,7 @@ watch(
   (newValue, oldValue) => {
     if (newValue && newValue !== oldValue) {
       const company = props.companies?.find(c => c.id === newValue);
-      console.log('🟠 [HierarchicalDataTree] editingCompanyId geändert - CompanyItem wird mit FALSCHEN Buttons angezeigt!', {
+      log.debug('editingCompanyId geändert - CompanyItem wird mit FALSCHEN Buttons angezeigt!', {
         companyId: newValue,
         companyName: company?.name,
         timestamp: new Date().toISOString(),
@@ -420,7 +421,7 @@ const toggleCommunication = (commId) => {
 const updateCommunication = (commId, updatedComm) => {
   // ✅ Nutze props.companies nicht companies.value
   if (!props.companies) {
-    console.warn('⚠️ Props.companies sind nicht verfügbar');
+    log.warn('Props.companies sind nicht verfügbar');
     return;
   }
   
@@ -435,7 +436,7 @@ const updateCommunication = (commId, updatedComm) => {
         if (commIndex !== -1) {
           // Update Kommunikation
           timeline.content[commIndex] = updatedComm;
-          console.log('✅ Kommunikation aktualisiert:', commId, updatedComm);
+          log.debug('Kommunikation aktualisiert:', commId, updatedComm);
           return;
         }
       }
@@ -451,7 +452,7 @@ const updateCommunication = (commId, updatedComm) => {
  */
 const deleteCommunication = (commId) => {
   if (!props.companies) {
-    console.warn('⚠️ Props.companies sind nicht verfügbar');
+    log.warn('Props.companies sind nicht verfügbar');
     return;
   }
   
@@ -465,7 +466,7 @@ const deleteCommunication = (commId) => {
         if (commIndex !== -1) {
           // ✅ Entferne die Communication aus der Timeline
           timeline.content.splice(commIndex, 1);
-          console.log('✅ Kommunikation gelöscht:', commId);
+          log.debug('Kommunikation gelöscht:', commId);
           return;
         }
       }
@@ -484,7 +485,7 @@ const startCreateCommunication = (jobId) => {
 };
 
 const selectCommunicationType = (type) => {
-  console.log('✅ Typ selected:', type);
+  log.debug('Typ selected:', type);
   selectedCommunicationType.value = type;
   showCommunicationTypeMenu.value = false;
 };
@@ -524,12 +525,12 @@ const cancelCreateJobAddress = () => {
  */
 const assignAddressToJob = async (job, address) => {
   if (!address || !address.id) {
-    console.warn('⚠️ Keine Address ausgewählt');
+    log.warn('⚠️ Keine Address ausgewählt');
     return;
   }
   
   try {
-    console.log(`⚙️ PATCH Job ${job.id}: addressId → ${address.id}`);
+    log.debug(`⚙️ PATCH Job ${job.id}: addressId → ${address.id}`);
     
     // PATCH den Job um addressId zu setzen
     await jobApi.updateAddressId(job.id, address.id);
@@ -545,12 +546,12 @@ const assignAddressToJob = async (job, address) => {
     job.distance = address.distance || null;
     job.headquarter = address.headquarter ?? false;
     
-    console.log(`✅ Job ${job.id} erhielt Address ${address.id}`);
+    log.debug(`✅ Job ${job.id} erhielt Address ${address.id}`);
     
     // Schließe Dropdown
     addressDropdownOpen.value[job.id] = false;
   } catch (err) {
-    console.error('❌ Fehler beim Zuweisen der Adresse:', err);
+    log.error('Fehler beim Zuweisen der Adresse:', err);
     alert('Fehler beim Zuweisen der Adresse: ' + (err.response?.data?.message || err.message));
   }
 };
@@ -586,7 +587,7 @@ const handleAddressUpdate = (company, updatedAddress) => {
     if (index !== -1) {
       // Ersetze die alte Adresse mit der neuen
       company.addresses.splice(index, 1, updatedAddress);
-      console.log('✅ Adresse aktualisiert:', updatedAddress);
+      log.debug('Adresse aktualisiert:', updatedAddress);
     }
   }
 };
@@ -629,7 +630,7 @@ const handleJobAddressUpdate = (job, updatedAddress) => {
   // 4️⃣ NEU: Bei CREATE-Mode die neue Address zu Company-Adressen hinzufügen
   // Das Backend liefert die companyId in der Address zurück (nur beim CREATE)
   if (updatedAddress.companyId && wasCreating) {
-    console.log('🎯 Neue Address für Company erstellt, füge zu company.addresses hinzu');
+    log.debug('🎯 Neue Address für Company erstellt, füge zu company.addresses hinzu');
     
     // Finde die Company mit dieser companyId
     const company = props.companies?.find(c => c.id === updatedAddress.companyId);
@@ -642,15 +643,15 @@ const handleJobAddressUpdate = (job, updatedAddress) => {
       // Füge die neue Address hinzu (falls nicht bereits vorhanden)
       const alreadyExists = company.addresses.some(a => a.id === updatedAddress.id);
       if (!alreadyExists) {
-        console.log(`✅ Address ${updatedAddress.id} zu Company ${company.id} hinzugefügt`);
+        log.debug(`✅ Address ${updatedAddress.id} zu Company ${company.id} hinzugefügt`);
         company.addresses.push(updatedAddress);
       }
     } else {
-      console.warn(`⚠️ Company mit ID ${updatedAddress.companyId} nicht gefunden`);
+      log.warn(`⚠️ Company mit ID ${updatedAddress.companyId} nicht gefunden`);
     }
   }
   
-  console.log('✅ Job-Adresse aktualisiert:', job);
+  log.debug('✅ Job-Adresse aktualisiert:', job);
 };
 
 /**
@@ -669,7 +670,7 @@ const handleJobAddressUpdate = (job, updatedAddress) => {
  */
 const handleAddressDelete = async (company, addressId) => {
   try {
-    console.log(`🔍 Suche betroffene Jobs für addressId=${addressId} in companyId=${company.id}`);
+    log.debug(`🔍 Suche betroffene Jobs für addressId=${addressId} in companyId=${company.id}`);
     
     // 1️⃣ Finde alle Jobs dieser Firma die diese addressId haben
     const affectedJobs = [];
@@ -679,12 +680,12 @@ const handleAddressDelete = async (company, addressId) => {
       );
     }
     
-    console.log(`📋 Gefundene Jobs mit addressId ${addressId}:`, affectedJobs.length);
+    log.debug(`📋 Gefundene Jobs mit addressId ${addressId}:`, affectedJobs.length);
     
     // 2️⃣ Für jeden betroffenen Job: PATCH addressId auf null
     for (const job of affectedJobs) {
       try {
-        console.log(`⚙️ PATCH Job ${job.id}: addressId → null`);
+        log.debug(`⚙️ PATCH Job ${job.id}: addressId → null`);
         await jobApi.updateAddressId(job.id, null);
         
         // 3️⃣ Update Job-Objekt im jobsMap
@@ -698,15 +699,15 @@ const handleAddressDelete = async (company, addressId) => {
         job.distance = null;
         job.headquarter = false;
         
-        console.log(`✅ Job ${job.id} aktualisiert`);
+        log.debug(`✅ Job ${job.id} aktualisiert`);
       } catch (err) {
-        console.error(`❌ Fehler beim Patchen von Job ${job.id}:`, err);
+        log.error(`❌ Fehler beim Patchen von Job ${job.id}:`, err);
         throw new Error(`Job ${job.id} konnte nicht aktualisiert werden: ${err.message}`);
       }
     }
     
     // 4️⃣ DELETE Adresse selbst
-    console.log(`🗑️ DELETE /api/addresses/${addressId}`);
+    log.debug(`🗑️ DELETE /api/addresses/${addressId}`);
     await addressApi.delete(addressId);
     
     // 5️⃣ UI aktualisieren: Adresse aus Array entfernen
@@ -714,11 +715,11 @@ const handleAddressDelete = async (company, addressId) => {
       const index = company.addresses.findIndex(a => a.id === addressId);
       if (index !== -1) {
         company.addresses.splice(index, 1);
-        console.log(`✅ Adresse ${addressId} gelöscht. ${affectedJobs.length} Jobs aktualisiert.`);
+        log.debug(`✅ Adresse ${addressId} gelöscht. ${affectedJobs.length} Jobs aktualisiert.`);
       }
     }
   } catch (err) {
-    console.error('❌ Fehler beim Löschen der Adresse:', err);
+    log.error('❌ Fehler beim Löschen der Adresse:', err);
     alert('Fehler beim Löschen der Adresse: ' + (err.response?.data?.message || err.message));
   }
 };
@@ -735,7 +736,7 @@ const handleJobAddressDelete = async (job) => {
     // ⚠️ WICHTIG: Adresse wird NICHT gelöscht! Sie bleibt in company.addresses
     // Das ist ein "Soft-Delete" für den Job - nur die FK wird nullifiziert
     await jobApi.updateAddressId(job.id, null);
-    console.log('✅ Job.addressId auf null gesetzt (Adresse bleibt in Company)');
+    log.debug('✅ Job.addressId auf null gesetzt (Adresse bleibt in Company)');
     
     // 2. UI aktualisieren: Job-Adressfelder zurücksetzen
     job.street = null;
@@ -748,9 +749,9 @@ const handleJobAddressDelete = async (job) => {
     job.headquarter = false;
     job.addressId = null;
     
-    console.log('✅ Job-Adresse vom Job getrennt (Adresse bleibt bei Company):', job.id);
+    log.debug('✅ Job-Adresse vom Job getrennt (Adresse bleibt bei Company):', job.id);
   } catch (err) {
-    console.error('❌ Fehler beim Trennen der Job-Adresse:', err);
+    log.error('❌ Fehler beim Trennen der Job-Adresse:', err);
     alert('Fehler beim Trennen der Adresse: ' + (err.response?.data?.message || err.message));
   }
 };
@@ -770,7 +771,7 @@ const cancelCreateCompany = () => {
 };
 
 const startEditCompany = (companyId) => {
-  console.log('🔵 [HierarchicalDataTree] startEditCompany() aufgerufen', { companyId });
+  log.debug('🔵 [HierarchicalDataTree] startEditCompany() aufgerufen', { companyId });
   editingCompanyId.value = companyId;
 };
 
@@ -780,7 +781,7 @@ const cancelEditCompany = () => {
 
 const handleCompanyUpdate = (company) => {
   if (!company?.id) {
-    console.error('❌ Company ohne ID erhalten:', company);
+    log.error('Company ohne ID erhalten:', company);
     return;
   }
 
@@ -793,13 +794,13 @@ const handleCompanyUpdate = (company) => {
     const oldCompany = props.companies[existingIndex];
     if (!company.addresses && oldCompany.addresses) {
       company.addresses = oldCompany.addresses;
-      console.log('⚠️ Company.addresses nicht vom Backend geliefert, behalte alte Adressen');
+      log.debug('Company.addresses nicht vom Backend geliefert, behalte alte Adressen');
     } else if (company.addresses) {
-      console.log('✅ Company.addresses aktualisiert von Backend:', company.addresses.length);
+      log.debug('Company.addresses aktualisiert von Backend:', company.addresses.length);
     }
     
     props.companies[existingIndex] = company;
-    console.log('✅ Firma aktualisiert:', company.id);
+    log.debug('Firma aktualisiert:', company.id);
     cancelEditCompany();
   } else {
     // CREATE: Neue Company
@@ -807,7 +808,7 @@ const handleCompanyUpdate = (company) => {
       company.addresses = [];
     }
     props.companies.unshift(company);
-    console.log('✅ Neue Firma erstellt:', company.id);
+    log.debug('Neue Firma erstellt:', company.id);
     cancelCreateCompany();
   }
 };
@@ -819,7 +820,7 @@ const handleCompanyDelete = async (companyId) => {
     const index = props.companies.findIndex(c => c.id === companyId);
     if (index !== -1) {
       props.companies.splice(index, 1);
-      console.log('✅ Firma gelöscht:', companyId);
+      log.debug('✅ Firma gelöscht:', companyId);
     }
 
     if (props.jobsMap && props.jobsMap[companyId]) {
@@ -831,7 +832,7 @@ const handleCompanyDelete = async (companyId) => {
         }
       }
       delete props.jobsMap[companyId];
-      console.log('✅ JobsMap und Timelines gelöscht für Company:', companyId);
+      log.debug('✅ JobsMap und Timelines gelöscht für Company:', companyId);
     }
 
     // 🔄 CLEANUP: Expand-Sets aufräumen
@@ -846,7 +847,7 @@ const handleCompanyDelete = async (companyId) => {
     }
     
   } catch (err) {
-    console.error('❌ Fehler beim Löschen der Firma:', err);
+    log.error('❌ Fehler beim Löschen der Firma:', err);
     alert('Fehler beim Löschen der Firma: ' + (err.response?.data?.message || err.message));
   }
 };
@@ -884,13 +885,13 @@ const handleJobUpdate = (job) => {
   // Wir müssen ihn in unsere lokale jobsMap integrieren
   
   if (!job?.id) {
-    console.error('❌ Job ohne ID erhalten:', job);
+    log.error('❌ Job ohne ID erhalten:', job);
     return;
   }
 
   const jobsForCompany = props.jobsMap[job.companyId];
   if (!jobsForCompany) {
-    console.error('❌ Keine Jobs für Company:', job.companyId);
+    log.error('❌ Keine Jobs für Company:', job.companyId);
     return;
   }
 
@@ -900,11 +901,11 @@ const handleJobUpdate = (job) => {
   if (existingIndex !== -1) {
     // UPDATE: Ersetze bestehenden Job
     jobsForCompany[existingIndex] = job;
-    console.log('✅ Job aktualisiert:', job.id);
+    log.debug('✅ Job aktualisiert:', job.id);
   } else {
     // CREATE: Füge neuen Job am Anfang hinzu
     jobsForCompany.unshift(job);
-    console.log('✅ Neuer Job erstellt:', job.id);
+    log.debug('✅ Neuer Job erstellt:', job.id);
   }
 
   // 🔄 SYNC: Aktualisiere auch allJobsForFilter wenn vorhanden
@@ -916,11 +917,11 @@ const handleJobUpdate = (job) => {
         ...props.allJobsForFilter[filterIndex],
         ...job
       };
-      console.log('✅ allJobsForFilter aktualisiert für Job:', job.id);
+      log.debug('✅ allJobsForFilter aktualisiert für Job:', job.id);
     } else {
       // Neuer Job: Füge hinzu
       props.allJobsForFilter.push(job);
-      console.log('✅ Neuer Job in allJobsForFilter hinzugefügt:', job.id);
+      log.debug('✅ Neuer Job in allJobsForFilter hinzugefügt:', job.id);
     }
   }
 
@@ -950,7 +951,7 @@ const handleJobDelete = async (jobId, companyId) => {
       const index = jobsForCompany.findIndex(j => j.id === jobId);
       if (index !== -1) {
         jobsForCompany.splice(index, 1);
-        console.log('✅ Job gelöscht:', jobId);
+        log.debug('✅ Job gelöscht:', jobId);
       }
     }
 
@@ -959,14 +960,14 @@ const handleJobDelete = async (jobId, companyId) => {
       const filterIndex = props.allJobsForFilter.findIndex(j => j.id === jobId);
       if (filterIndex !== -1) {
         props.allJobsForFilter.splice(filterIndex, 1);
-        console.log('✅ Job aus allJobsForFilter entfernt:', jobId);
+        log.debug('✅ Job aus allJobsForFilter entfernt:', jobId);
       }
     }
 
     // Cleanup: Wenn Timeline geladen war, entfernen
     if (props.timelinesMap && props.timelinesMap[jobId]) {
       delete props.timelinesMap[jobId];
-      console.log('✅ Timeline für Job gelöscht:', jobId);
+      log.debug('✅ Timeline für Job gelöscht:', jobId);
     }
 
     // 🔄 CLEANUP: Expand-Sets aufräumen (optional aber empfohlen)
@@ -982,7 +983,7 @@ const handleJobDelete = async (jobId, companyId) => {
     delete communicationFiltersByJob.value[jobId];
     
   } catch (err) {
-    console.error('❌ Fehler beim Löschen des Jobs:', err);
+    log.error('❌ Fehler beim Löschen des Jobs:', err);
     alert('Fehler beim Löschen des Jobs: ' + (err.response?.data?.message || err.message));
   }
 };
@@ -1070,7 +1071,7 @@ const isCommunicationExpanded = (commId) =>
  */
 const getJobsForCompany = (companyId) => {
   const visibleJobs = getVisibleJobsForCompany(companyId);
-  console.log(`[Filter Debug] getJobsForCompany(${companyId}) rendert ${visibleJobs.length} Jobs`);
+  log.debug(`[Filter Debug] getJobsForCompany(${companyId}) rendert ${visibleJobs.length} Jobs`);
   return visibleJobs;
 };
 
@@ -1155,7 +1156,7 @@ const getVisibleCommunicationsForJob = (jobId) => {
     return true;
   });
   
-  console.log(`[Communications Filter] Job ${jobId}: ${communications.length} von ${timeline.content.length} Communications nach Filtern angezeigt`, {
+  log.debug(`[Communications Filter] Job ${jobId}: ${communications.length} von ${timeline.content.length} Communications nach Filtern angezeigt`, {
     filters: filters,
     appliedFilters: Object.entries(filters).filter(([_, v]) => v).map(([k]) => k)
   });
@@ -1176,7 +1177,7 @@ const setCommFilter = (jobId, filterKey, value) => {
   }
   
   communicationFiltersByJob.value[jobId][filterKey] = value || null;
-  console.log(`[Communications Filter] Filter für Job ${jobId} gesetzt:`, {
+  log.debug(`[Communications Filter] Filter für Job ${jobId} gesetzt:`, {
     filterKey,
     value,
     allFilters: communicationFiltersByJob.value[jobId]
@@ -1197,12 +1198,12 @@ const relaxCommFilters = (jobId, mode = 'all') => {
   if (mode === 'all') {
     // Entferne ALLE Filter
     communicationFiltersByJob.value[jobId] = {};
-    console.log(`[Communications Filter] ✅ Alle Filter für Job ${jobId} gelockert!`);
+    log.debug(`[Communications Filter] ✅ Alle Filter für Job ${jobId} gelockert!`);
   } else if (mode === 'strict') {
     // Entferne nur Status- und Date-Filter (behalte type/person)
     communicationFiltersByJob.value[jobId].status = null;
     communicationFiltersByJob.value[jobId].fromDate = null;
-    console.log(`[Communications Filter] ✅ Strikte Filter für Job ${jobId} gelockert!`);
+    log.debug(`[Communications Filter] ✅ Strikte Filter für Job ${jobId} gelockert!`);
   }
 };
 </script>

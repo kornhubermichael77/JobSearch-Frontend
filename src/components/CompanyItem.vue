@@ -11,6 +11,9 @@
 
 import { ref, reactive, nextTick, watch } from 'vue';
 import { companyApi } from '@/services/api.js';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[CompanyItem]');
 
 const props = defineProps({
   company: {
@@ -158,7 +161,7 @@ const saveChanges = async () => {
     isEditMode.value = false;
   } catch (err) {
     errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    console.error('Save error:', err);
+    log.error('Save error:', err);
   } finally {
     isSaving.value = false;
   }

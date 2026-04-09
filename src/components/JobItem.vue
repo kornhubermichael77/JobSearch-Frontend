@@ -14,6 +14,9 @@
 import { ref, reactive, nextTick, watch } from 'vue';
 import { jobApi } from '@/services/api.js';
 import { useData } from '@/composables/useData.js';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[JobItem]');
 
 const props = defineProps({
   job: {
@@ -205,7 +208,7 @@ const saveChanges = async () => {
     isEditMode.value = false;
   } catch (err) {
     errorMessage.value = 'Fehler beim Speichern: ' + (err.response?.data?.message || err.message);
-    console.error('Save error:', err);
+    log.error('Save error:', err);
   } finally {
     isSaving.value = false;
   }

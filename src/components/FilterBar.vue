@@ -18,6 +18,9 @@
 
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import JobFilterOption from './JobFilterOption.vue';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[FilterBar]');
 
 const props = defineProps({
   filters: Object, // filters reactive object
@@ -54,7 +57,7 @@ const visibleJobsForDropdown = computed(() => {
       : [];
 
   if (!availableJobs.length) {
-    console.log('[FilterBar] ⚠️ Keine Jobs verfügbar:', {
+    log.debug('[FilterBar] ⚠️ Keine Jobs verfügbar:', {
       allJobsForFilter: props.allJobsForFilter?.length,
       jobs: props.jobs?.length,
     });
@@ -66,7 +69,7 @@ const visibleJobsForDropdown = computed(() => {
   // Filter nach Company (wenn ausgewählt)
   if (props.filters?.companyId) {
     filtered = filtered.filter(job => job.companyId === props.filters.companyId);
-    console.log('[FilterBar] 🏢 Nach Company gefiltert:', {
+    log.debug('[FilterBar] 🏢 Nach Company gefiltert:', {
       companyId: props.filters.companyId,
       before: availableJobs.length,
       after: filtered.length
@@ -76,14 +79,14 @@ const visibleJobsForDropdown = computed(() => {
   // Filter nach Job-Status (wenn ausgewählt)
   if (props.filters?.jobStatus) {
     filtered = filtered.filter(job => job.status === props.filters.jobStatus);
-    console.log('[FilterBar] 📊 Nach Status gefiltert:', {
+    log.debug('[FilterBar] 📊 Nach Status gefiltert:', {
       jobStatus: props.filters.jobStatus,
       before: availableJobs.length,
       after: filtered.length
     });
   }
 
-  console.log('[FilterBar] ✅ visibleJobsForDropdown berechnet:', {
+  log.debug('[FilterBar] ✅ visibleJobsForDropdown berechnet:', {
     source: props.allJobsForFilter?.length > 0 ? 'allJobsForFilter' : 'jobs fallback',
     totalAvailable: availableJobs.length,
     companyFilter: props.filters?.companyId ? `${props.filters.companyId}` : 'none',
@@ -134,7 +137,7 @@ const handleClickOutside = (event) => {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside);
-  console.log('[FilterBar] 🎬 Mounted, Props beim Mount:', {
+  log.debug('[FilterBar] 🎬 Mounted, Props beim Mount:', {
     allJobsForFilter: props.allJobsForFilter?.length || 0,
     jobs: props.jobs?.length || 0,
     filters: props.filters
@@ -143,7 +146,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
-  console.log('[FilterBar] 🛑 Unmounted');
+  log.debug('[FilterBar] 🛑 Unmounted');
 });
 
 /**
@@ -151,7 +154,7 @@ onUnmounted(() => {
  * (DEBUG: Zeige, wenn Daten geladen werden)
  */
 watch(() => props.allJobsForFilter, (newJobs) => {
-  console.log('[FilterBar] 👁️ Watcher triggered: allJobsForFilter changed:', {
+  log.debug('[FilterBar] 👁️ Watcher triggered: allJobsForFilter changed:', {
     newCount: newJobs?.length || 0,
     oldCount: 'N/A',
     firstFewJobs: newJobs?.slice(0, 2).map(j => ({ id: j.id, text: j.text, companyId: j.companyId }))
@@ -162,7 +165,7 @@ watch(() => props.allJobsForFilter, (newJobs) => {
  * Watcher: Beobachte Filter Änderungen
  */
 watch(() => props.filters, (newFilters) => {
-  console.log('[FilterBar] 👁️ Watcher triggered: filters changed:', {
+  log.debug('[FilterBar] 👁️ Watcher triggered: filters changed:', {
     companyId: newFilters?.companyId,
     jobStatus: newFilters?.jobStatus,
     jobId: newFilters?.jobId

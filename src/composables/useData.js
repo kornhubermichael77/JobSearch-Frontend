@@ -16,6 +16,9 @@
 import { ref, computed, reactive } from 'vue';
 import { companyApi, jobApi, communicationApi, addressApi } from '@/services/api.js';
 import { generateMockCompanies, generateMockJobsForCompany, generateMockTimeline, generateMockEnums } from '@/utils/mockData.js';
+import { createLogger } from '@/utils/logger.js';
+
+const log = createLogger('[useData]');
 
 /**
  * ============================================
