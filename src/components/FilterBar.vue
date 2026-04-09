@@ -98,40 +98,47 @@ const visibleJobsForDropdown = computed(() => {
 
   let filtered = availableJobs;
 
-  // Filter nach Company (wenn ausgewählt) - JETZT VON STORE!
-  if (store.state.filters.jobId) {
-    // WICHTIG: Bei jobId Filter zeigen wir NUR diesen einen Job
-    filtered = filtered.filter(job => job.id === store.state.filters.jobId);
-    log.debug('[FilterBar] 💼 Nach Job ID gefiltert:', {
-      jobId: store.state.filters.jobId,
-      before: availableJobs.length,
-      after: filtered.length
-    });
-  } else if (store.state.filters.companyId) {
-    // Wenn KEINE parteiliche jobId: filtere nach Company
+  /**
+   * 1️⃣ FILTER NACH COMPANY
+   * Wenn eine Company gefiltert ist → zeige NUR ihre Jobs
+   * Das ist der HAUPTFILTER für das Dropdown
+   */
+  if (store.state.filters.companyId) {
     filtered = filtered.filter(job => job.companyId === store.state.filters.companyId);
-    log.debug('[FilterBar] 🏢 Nach Company gefiltert:', {
+    log.debug('[FilterBar] 🏢 Nach Company gefiltert (Dropdown):', {
       companyId: store.state.filters.companyId,
       before: availableJobs.length,
       after: filtered.length
     });
   }
 
-  // Filter nach Job-Status (wenn ausgewählt) - JETZT VON STORE!
+  /**
+   * 2️⃣ IGNORIERE jobId FILTER IM DROPDOWN
+   * Job Filter bestimmt NICHT welche Jobs im Dropdown sichtbar sind
+   * Nur Company Filter bestimmt das!
+   * 
+   * Der jobId Filter wird nur verwendet um zu zeigen welcher Job SELEKTIERT ist,
+   * aber nicht um die LISTE zu filtern!
+   */
+
+  /**
+   * 3️⃣ OPTIONAL: FILTER NACH JOB-STATUS
+   * Wenn Status Filter gesetzt ist, zeige nur Jobs mit diesem Status
+   */
   if (store.state.filters.jobStatus) {
     filtered = filtered.filter(job => job.status === store.state.filters.jobStatus);
-    log.debug('[FilterBar] 📊 Nach Status gefiltert:', {
+    log.debug('[FilterBar] 📊 Nach Status gefiltert (Dropdown):', {
       jobStatus: store.state.filters.jobStatus,
       before: availableJobs.length,
       after: filtered.length
     });
   }
 
-  log.debug('[FilterBar] ✅ visibleJobsForDropdown berechnet (via Store):', {
+  log.debug('[FilterBar] ✅ visibleJobsForDropdown berechnet:', {
     source: props.allJobsForFilter?.length > 0 ? 'allJobsForFilter' : 'jobs fallback',
     totalAvailable: availableJobs.length,
-    jobIdFilter: store.state.filters.jobId ? `${store.state.filters.jobId}` : 'none',
     companyFilter: store.state.filters.companyId ? `${store.state.filters.companyId}` : 'none',
+    jobIdFilter: store.state.filters.jobId ? `${store.state.filters.jobId}` : 'none (ignored)',
     statusFilter: store.state.filters.jobStatus ? `${store.state.filters.jobStatus}` : 'none',
     resultCount: filtered.length,
     samples: filtered.slice(0, 3).map(j => ({ id: j.id, source: j.source }))
