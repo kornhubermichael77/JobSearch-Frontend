@@ -53,16 +53,9 @@ const filters = reactive({
 });
 
 // Enum-Werte (Cache)
-const jobStatuses = ref([]); // Alle möglichen Job-States (OFFEN, BEWORBEN, etc.)
+const jobStatuses = ref([]); // Alle möglichen Job-States vom Backend
 const communicationStatuses = ref([]); // Vom Backend geholt
-const communicationTypes = [
-  'MAIL',
-  'PHONE',
-  'TALK',
-  'TRIAL',
-  'INTERVIEW',
-  'WEBFORM',
-];
+// COMMUNICATION_TYPES wird aus @/constants importiert (siehe imports oben)
 
 // Jobs für Filter-Dropdown (alle Jobs mit notwendigen Infos)
 const allJobsForFilter = ref([]);
@@ -87,8 +80,7 @@ export const loadCompanies = async () => {
     // Filter auf "alle Firmen" setzen (keine Vorauswahl)
     filters.companyId = null;
   } catch (err) {
-    // Fallback: Nutze Mock Data für lokale Tests wenn Backend nicht verfügbar
-    console.warn('⚠️ API fehler, nutze Mock-Daten:', err.message);
+    log.warn('API fehler, nutze Mock-Daten:', err.message);
     companies.value = generateMockCompanies();
     filters.companyId = null;
   } finally {
@@ -119,10 +111,9 @@ export const loadJobsForCompany = async (companyId) => {
     const companyjobs = response.data || [];
     
     jobs.value[companyId] = companyjobs;
-    console.log(`✅ Geladen ${companyjobs.length} Jobs für companyId ${companyId}`);
+    log.debug(`Geladen ${companyjobs.length} Jobs für companyId ${companyId}`);
   } catch (err) {
-    // Fallback: Nutze Mock Data für lokale Tests wenn Backend nicht verfügbar
-    console.warn(`⚠️ API fehler, nutze Mock-Daten für companyId ${companyId}:`, err.message);
+    log.warn(`API fehler, nutze Mock-Daten für companyId ${companyId}:`, err.message);
     jobs.value[companyId] = generateMockJobsForCompany(companyId);
   } finally {
     loadingJobs.value[companyId] = false;
@@ -170,8 +161,7 @@ export const loadTimelineForJob = async (jobId, page = 0, size = 20) => {
       currentPage: page, // Speichere aktuelle Page
     };
   } catch (err) {
-    // Fallback: Nutze Mock Data für lokale Tests wenn Backend nicht verfügbar
-    console.warn(`⚠️ API fehler, nutze Mock-Daten für jobId ${jobId}:`, err.message);
+    log.warn(`API fehler, nutze Mock-Daten für jobId ${jobId}:`, err.message);
     timelines.value[jobId] = generateMockTimeline(jobId);
   } finally {
     loadingTimeline.value[jobId] = false;
@@ -205,7 +195,7 @@ export const loadAddressForJob = async (job) => {
       // ...addressData
     });
 
-    console.log(`✅ Adressdaten geladen für Job ${job.id}`, job);
+    log.debug(`Adressdaten geladen für Job ${job.id}`, job);
   } catch (err) {
     console.warn(`⚠️ Fehler beim Laden der Adressdaten für Job ${job.id}:`, err.message);
     // Fallback: Nutze Mock-Werte falls vorhanden
@@ -222,24 +212,24 @@ export const loadEnums = async () => {
     // Communication-Status vom Backend holen (nur für Communication Timeline)
     const statusResponse = await communicationApi.getStatuses();
     communicationStatuses.value = statusResponse.data;
-    console.log('[useData] ✅ Communication-Status geladen');
+    log.debug('Communication-Status geladen');
 
-    // Job-Status vom Backend holen (neuer Endpoint für Job Status Auswahl)
+    // Job-Status vom Backend holen
     const jobStatusResponse = await jobApi.getStatuses();
     jobStatuses.value = jobStatusResponse.data;
-    console.log('[useData] ✅ Job-Status geladen');
+    log.debug('Job-Status geladen');
 
-    // ALLE Jobs für Filter-Dropdown laden (ohne Filter) - WICHTIG VOR COMPANIES!
-    console.log('[useData] 📡 API-Call: GET /jobs/for-filter startet...');
+    // ALLE Jobs für Filter-Dropdown laden
+    log.debug('API-Call: GET /jobs/for-filter startet...');
     const allJobsResponse = await jobApi.getAllForFilter();
     allJobsForFilter.value = allJobsResponse.data;
-    console.log('[useData] ✅ getAllForFilter() erfolgreich:', {
+    log.debug('getAllForFilter() erfolgreich:', {
       count: allJobsForFilter.value.length,
       firstJob: allJobsForFilter.value[0],
       sample: allJobsForFilter.value.slice(0,2).map(j => ({ id: j.id, text: j.text, companyId: j.companyId }))
     });
   } catch (err) {
-    console.error('[useData] ❌ API-Fehler beim Laden von allJobsForFilter:', {
+    log.error('API-Fehler beim Laden von allJobsForFilter:', {
       message: err.message,
       status: err.response?.status,
       url: err.config?.url
@@ -396,7 +386,7 @@ const availablePeople = computed(() => {
  */
 export const refreshJobFilterAfterSave = async (savedJob) => {
   try {
-    console.log('[useData] 🔄 refreshJobFilterAfterSave aufgerufen für Job:', {
+    log.debug('refreshJobFilterAfterSave aufgerufen für Job:', {
       jobId: savedJob.id,
       status: savedJob.status,
       currentFilters: { jobId: filters.jobId, jobStatus: filters.jobStatus }
@@ -405,7 +395,7 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
     // 1. Lade allJobsForFilter neu vom Backend
     const allJobsResponse = await jobApi.getAllForFilter();
     allJobsForFilter.value = allJobsResponse.data;
-    console.log('[useData] ✅ allJobsForFilter aktualisiert:', {
+    log.debug('allJobsForFilter aktualisiert:', {
       newCount: allJobsForFilter.value.length,
       savedJobNow: allJobsForFilter.value.find(j => j.id === savedJob.id)
     });
@@ -421,9 +411,9 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
       const jobHasFilteredStatus = savedJob.status === filters.jobStatus;
       
       if (!jobHasFilteredStatus) {
-        console.log('[useData] 🔧 Filter-Anpassung: jobStatus ist zu restriktiv');
-        console.log(`         Job hat Status "${savedJob.status}", aber Filter erfordert "${filters.jobStatus}"`);
-        console.log('         → Lockere jobStatus auf null');
+        log.debug('Filter-Anpassung: jobStatus ist zu restriktiv');
+        log.debug(`Job hat Status "${savedJob.status}", aber Filter erfordert "${filters.jobStatus}"`);
+        log.debug('Lockere jobStatus auf null');
         
         filters.jobStatus = null;
         filterAdjustment.statusAdjusted = true;
@@ -435,9 +425,9 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
       const isSelectedJob = savedJob.id === filters.jobId;
       
       if (!isSelectedJob) {
-        console.log('[useData] 🔧 Filter-Anpassung: jobId ist zu restriktiv');
-        console.log(`         Job ID ist "${savedJob.id}", aber Filter erfordert "${filters.jobId}"`);
-        console.log('         → Lockere jobId auf null');
+        log.debug('Filter-Anpassung: jobId ist zu restriktiv');
+        log.debug(`Job ID ist "${savedJob.id}", aber Filter erfordert "${filters.jobId}"`);
+        log.debug('Lockere jobId auf null');
         
         filters.jobId = null;
         filterAdjustment.jobIdAdjusted = true;
@@ -445,9 +435,9 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
     }
 
     if (filterAdjustment.statusAdjusted || filterAdjustment.jobIdAdjusted) {
-      console.log('[useData] ✅ Filter angepasst, UI aktualisiert sich automatisch via Watcher');
+      log.debug('Filter angepasst, UI aktualisiert sich automatisch via Watcher');
     } else {
-      console.log('[useData] ℹ️ Filter sind kompatibel, keine Anpassung nötig');
+      log.debug('Filter sind kompatibel, keine Anpassung nötig');
     }
 
     return filterAdjustment;
@@ -475,6 +465,26 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
 
 /**
  * ============================================
+ * Helper: COMMUNICATION_TYPES Export
+ * ============================================
+ */
+
+/**
+ * ============================================
+ * Helper: COMMUNICATION_TYPES Export
+ * ============================================
+ */
+
+export const getCommunicationTypes = () => getCommunicationTypesList();
+
+/**
+ * Computed: COMMUNICATION_TYPES als Array für HierarchicalDataTree
+ * Konvertiert { MAIL: {...}, PHONE: {...} } zu ['MAIL', 'PHONE', ...]
+ */
+const communicationTypesArray = computed(() => getCommunicationTypesList());
+
+/**
+ * ============================================
  * Compose Function
  * ============================================
  */
@@ -499,8 +509,11 @@ export function useData() {
     filters,
     jobStatuses,
     communicationStatuses,
-    communicationTypes,
+    communicationTypes: communicationTypesArray,
     allJobsForFilter,
+
+    // Helper Methods
+    getCommunicationTypes,
 
     // Computed
     currentCompany,
