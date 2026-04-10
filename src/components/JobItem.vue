@@ -92,8 +92,11 @@ const form = useForm({
     // Emit updated job
     emit('update', response.data);
 
+    // 🔄 Smart Store Updates (Option B: Data Consistency)
+    const { refreshJobFilterAfterSave, updateJobInStore } = useData();
+    updateJobInStore(response.data); // Update Job im Store
+    
     // 🔄 Refresh Job-Filter nach Save
-    const { refreshJobFilterAfterSave } = useData();
     await refreshJobFilterAfterSave(response.data);
   },
   onCancel: (action) => {

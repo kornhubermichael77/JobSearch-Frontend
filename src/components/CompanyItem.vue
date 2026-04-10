@@ -203,8 +203,8 @@ const isEditMode = computed(() => form.isEditMode.value);
 
     <!-- Edit/Create Mode Form -->
     <div v-else-if="isEditMode" class="company-edit-form">
-      <!-- Error Message -->
-      <div v-if="form.errorMessage.value" class="alert alert-danger">
+      <!-- Global Error Banner -->
+      <div v-if="form.errorMessage.value" class="form-error-banner">
         {{ form.errorMessage.value }}
       </div>
 
@@ -216,10 +216,14 @@ const isEditMode = computed(() => form.isEditMode.value);
           v-model="form.state.name"
           type="text"
           class="form-control"
+          :class="{ 'is-error': form.hasFieldError('name') }"
           placeholder="z.B. Google, Apple, Microsoft"
           maxlength="255"
           required
         />
+        <span v-if="form.getFieldError('name')" class="form-field-error">
+          {{ form.getFieldError('name') }}
+        </span>
       </div>
 
       <div class="form-group mb-3">
@@ -228,10 +232,14 @@ const isEditMode = computed(() => form.isEditMode.value);
           id="company-summary"
           v-model="form.state.summary"
           class="form-control"
+          :class="{ 'is-error': form.hasFieldError('summary') }"
           rows="2"
           placeholder="Kurze Beschreibung der Firma"
           maxlength="500"
         ></textarea>
+        <span v-if="form.getFieldError('summary')" class="form-field-error">
+          {{ form.getFieldError('summary') }}
+        </span>
       </div>
 
       <div class="form-group mb-3">

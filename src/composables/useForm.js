@@ -272,6 +272,54 @@ export const useForm = (options = {}) => {
     log.debug('Form reset');
   };
 
+  /**
+   * Clear Error für ein spezifisches Feld
+   * (wird aufgerufen, wenn User in das Feld tippt)
+   */
+  const clearFieldError = (fieldName) => {
+    if (fieldName in fieldErrors.value) {
+      delete fieldErrors.value[fieldName];
+    }
+  };
+
+  /**
+   * Clear alle Fehler
+   */
+  const clearAllFieldErrors = () => {
+    fieldErrors.value = {};
+  };
+
+  /**
+   * Get Error Message für ein Feld (oder null wenn kein Fehler)
+   */
+  const getFieldError = (fieldName) => {
+    return fieldErrors.value[fieldName]?.message || null;
+  };
+
+  /**
+   * Check ob ein Feld einen Fehler hat
+   */
+  const hasFieldError = (fieldName) => {
+    return fieldName in fieldErrors.value && !!fieldErrors.value[fieldName]?.message;
+  };
+
+  /**
+   * Watcher: Auto-clear field error wenn User in das Feld tippt
+   * (makes error feedback real-time)
+   */
+  watch(
+    state,
+    (newState, oldState) => {
+      // Wenn ein Feld sich ändert, clear seinen error
+      Object.keys(newState).forEach((fieldName) => {
+        if (newState[fieldName] !== oldState?.[fieldName]) {
+          clearFieldError(fieldName);
+        }
+      });
+    },
+    { deep: true, flush: 'sync' }
+  );
+
   // ============================================
   // RETURN PUBLIC API
   // ============================================
@@ -297,6 +345,12 @@ export const useForm = (options = {}) => {
     requestDelete,
     confirmDelete,
     cancelDelete,
+
+    // Error Handling
+    clearFieldError,
+    clearAllFieldErrors,
+    getFieldError,
+    hasFieldError,
 
     // Utilities
     initializeFormData,

@@ -454,7 +454,110 @@ export const refreshJobFilterAfterSave = async (savedJob) => {
 
 /**
  * ============================================
- * CRUD Operationen (Phase 3+)
+ * CRUD Operationen & Smart Store Updates (Phase 2.5+)
+ * ============================================
+ * 
+ * Funktionen für Option B: Data Consistency
+ * - Nach Job Create/Update: Job in Store aktualisieren
+ * - Nach Address Link to Job: addressId in Job aktualisieren
+ * - Nach Communication Create: communicationCount inkrement
+ * - Nach Communication Delete: communicationCount dekrement
+ */
+
+/**
+ * Aktualisiere einen Job im Store nach Save
+ * Nutzt das zurückgegebene Job-Objekt vom Backend
+ */
+export const updateJobInStore = (updatedJob) => {
+  if (!updatedJob || !updatedJob.id) return;
+  
+  const companyId = updatedJob.companyId;
+  if (!companyId || !jobs.value[companyId]) {
+    log.warn('[updateJobInStore] Company nicht im Store oder jobsArray existiert nicht');
+    return;
+  }
+  
+  // Finde Job im Store und update ihn komplett
+  const jobIndex = jobs.value[companyId].findIndex(j => j.id === updatedJob.id);
+  if (jobIndex >= 0) {
+    jobs.value[companyId][jobIndex] = { ...jobs.value[companyId][jobIndex], ...updatedJob };
+    log.debug('[updateJobInStore] Job aktualisiert:', { jobId: updatedJob.id, companyId });
+  } else {
+    log.warn('[updateJobInStore] Job nicht gefunden in Store');
+  }
+};
+
+/**
+ * Aktualisiere addressId eines Jobs
+ * (wird aufgerufen nach PATCH /api/jobs/{id}/address)
+ */
+export const updateJobAddressInStore = (jobId, addressId) => {
+  if (!jobId) return;
+  
+  // Durchsuche alle Companies um den Job zu finden
+  for (const companyId in jobs.value) {
+    const job = jobs.value[companyId].find(j => j.id === jobId);
+    if (job) {
+      job.addressId = addressId;
+      log.debug('[updateJobAddressInStore] Job addressId updated:', { 
+        jobId, 
+        addressId, 
+        companyId 
+      });
+      return;
+    }
+  }
+  
+  log.warn('[updateJobAddressInStore] Job nicht gefunden in Store');
+};
+
+/**
+ * Inkrementiere communicationCount eines Jobs
+ * (wird aufgerufen nach Communication CREATE)
+ */
+export const incrementJobCommunicationCount = (jobId) => {
+  if (!jobId) return;
+  
+  for (const companyId in jobs.value) {
+    const job = jobs.value[companyId].find(j => j.id === jobId);
+    if (job) {
+      job.communicationCount = (job.communicationCount || 0) + 1;
+      log.debug('[incrementJobCommunicationCount] Count increased:', { 
+        jobId, 
+        newCount: job.communicationCount 
+      });
+      return;
+    }
+  }
+  
+  log.warn('[incrementJobCommunicationCount] Job nicht gefunden');
+};
+
+/**
+ * Dekrementiere communicationCount eines Jobs
+ * (wird aufgerufen nach Communication DELETE)
+ */
+export const decrementJobCommunicationCount = (jobId) => {
+  if (!jobId) return;
+  
+  for (const companyId in jobs.value) {
+    const job = jobs.value[companyId].find(j => j.id === jobId);
+    if (job) {
+      job.communicationCount = Math.max(0, (job.communicationCount || 0) - 1);
+      log.debug('[decrementJobCommunicationCount] Count decreased:', { 
+        jobId, 
+        newCount: job.communicationCount 
+      });
+      return;
+    }
+  }
+  
+  log.warn('[decrementJobCommunicationCount] Job nicht gefunden');
+};
+
+/**
+ * ============================================
+ * TODO: CRUD Operationen (Phase 3+)
  * ============================================
  */
 
@@ -535,7 +638,15 @@ export function useData() {
     setCommunicationStatusFilter,
     setPersonFilter,
     setFromDateFilter,
-    resetFilters,    refreshJobFilterAfterSave,  };
+    resetFilters,
+    refreshJobFilterAfterSave,
+    
+    // Smart Store Updates (Option B: Data Consistency)
+    updateJobInStore,
+    updateJobAddressInStore,
+    incrementJobCommunicationCount,
+    decrementJobCommunicationCount,
+  };
 }
 
 export default useData;
