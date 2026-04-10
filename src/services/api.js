@@ -169,8 +169,8 @@ export const jobApi = {
   // DELETE /api/jobs/{id}
   delete: (id) => axiosInstance.delete(`/jobs/${id}`),
 
-  // GET /api/job-status (Enum-Werte für Job Status)
-  getStatuses: () => axiosInstance.get('/job-status'),
+  // GET /api/job-status-options (Enum-Werte für Job Status)
+  getStatuses: () => axiosInstance.get('/job-status-options'),
 
   // GET /api/jobs/options (Alle Jobs für Dropdown mit Filtermöglichkeit)
   // Params: companyId (optional), status (optional)
@@ -204,8 +204,8 @@ export const communicationApi = {
   // DELETE /api/communications/{id}
   delete: (id) => axiosInstance.delete(`/communications/${id}`),
 
-  // GET /api/communication-status (Enum-Werte)
-  getStatuses: () => axiosInstance.get('/communication-status'),
+  // GET /api/communication-status-options (Enum-Werte)
+  getStatuses: () => axiosInstance.get('/communication-status-options'),
 };
 
 /**
