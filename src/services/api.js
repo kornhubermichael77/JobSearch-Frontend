@@ -172,10 +172,10 @@ export const jobApi = {
   // GET /api/job-status (Enum-Werte für Job Status)
   getStatuses: () => axiosInstance.get('/job-status'),
 
-  // GET /api/jobs/for-filter (Alle Jobs für Dropdown mit Filtermöglichkeit)
+  // GET /api/jobs/options (Alle Jobs für Dropdown mit Filtermöglichkeit)
   // Params: companyId (optional), status (optional)
   getAllForFilter: (params = {}) =>
-    axiosInstance.get('/jobs/for-filter', { params }),
+    axiosInstance.get('/jobs/options', { params }),
 };
 
 /**
