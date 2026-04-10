@@ -145,6 +145,12 @@ export const addressApi = {
  * ============================================
  * JOB Endpoints
  * ============================================
+ * 
+ * WICHTIG: Job-Feld-Regeln
+ * - companyId: REQUIRED bei CREATE, NOT UPDATABLE
+ * - addressId: NICHT in create/update payloads enthalten
+ *   → Adresse wird separat via PATCH /jobs/{id}/address gesetzt
+ * - communicationCount: Wird in Response autom. mitgeliefert (read-only)
  */
 
 export const jobApi = {
@@ -157,9 +163,14 @@ export const jobApi = {
   getById: (id) => axiosInstance.get(`/jobs/${id}`),
 
   // POST /api/jobs
+  // REQUIRED: companyId
+  // Job-Felder: found, source, url, text, status, mail, mailPerson, tel, telPerson, teilzeit, gleitzeit, homeoffice, features
+  // NOT IN PAYLOAD: addressId (wird separat gesetzt), communicationCount (read-only)
   create: (data) => axiosInstance.post('/jobs', data),
 
   // PUT /api/jobs/{id}
+  // Updatable: found, source, url, text, status, mail, mailPerson, tel, telPerson, teilzeit, gleitzeit, homeoffice, features
+  // NOT UPDATABLE: companyId, addressId (nutze updateAddress() stattdessen)
   update: (id, data) => axiosInstance.put(`/jobs/${id}`, data),
 
   // PATCH /api/jobs/{id}/address (aktualisiere nur die addressId)
@@ -176,6 +187,25 @@ export const jobApi = {
   // Params: companyId (optional), status (optional)
   getAllForFilter: (params = {}) =>
     axiosInstance.get('/jobs/options', { params }),
+};
+
+/**
+ * ============================================
+ * USER ADDRESS Endpoints (für aktuellen User)
+ * ============================================
+ * 
+ * User-Adressen sind persönliche Adressen des eingeloggten Users
+ * (getrennt von Company-Adressen und Job-Adressen)
+ */
+
+export const userAddressApi = {
+  // GET /api/users/me/addresses
+  // Alle Adressen des aktuellen Users
+  getAll: () => axiosInstance.get('/users/me/addresses'),
+
+  // POST /api/users/me/addresses
+  // Neue Adresse für aktuellen User anlegen
+  create: (data) => axiosInstance.post('/users/me/addresses', data),
 };
 
 /**

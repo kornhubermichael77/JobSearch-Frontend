@@ -30,22 +30,26 @@ const props = defineProps({
   },
   parentType: {
     type: String,
-    enum: ['company', 'job'],
+    enum: ['company', 'job', 'user'],
     required: true,
   },
-  parentId: PropValidators.number,
+  parentId: PropValidators.numberOptional,
   isExpanded: PropValidators.booleanOptional,
   mode: {
     type: String,
     enum: ['view', 'edit', 'create'],
     default: 'view',
   },
+  userAddressMode: PropValidators.booleanOptional,  // true = User-Adresse (nur 5 Felder), false/undefined = Company/Job-Adresse (8 Felder)
 });
 
 const emit = defineEmits(['toggle', 'update', 'delete']);
 
 // Address form fields
-const addressFields = ['street', 'number', 'postcode', 'city', 'country', 'traveltime', 'headquarter', 'distance'];
+// Bei userAddressMode: nur 5 Felder (nicht traveltime, headquarter, distance)
+const addressFields = props.userAddressMode 
+  ? ['street', 'number', 'postcode', 'city', 'country']
+  : ['street', 'number', 'postcode', 'city', 'country', 'traveltime', 'headquarter', 'distance'];
 
 // Time Picker instance ref für traveltime
 const travelTimePickerInstance = ref(null);
@@ -56,36 +60,47 @@ const form = useForm({
   initialData: props.address,
   fields: addressFields,
   validate: (data) => {
-    // Keine erforderlichen Felder, aber Distance sollte zwischen 0-999.99 sein
-    if (data.distance != null && (data.distance < 0 || data.distance > 999.99)) {
+    // Keine erforderlichen Felder
+    // Aber für Company/Job-Adressen: Distance sollte zwischen 0-999.99 sein
+    if (!props.userAddressMode && data.distance != null && (data.distance < 0 || data.distance > 999.99)) {
       return 'Distance muss zwischen 0 und 999.99 liegen';
     }
     return null;
   },
   onSave: async (formData, currentMode) => {
     try {
-      // Verarbeite Daten vor dem Speichern
+      // Basis-Payload (immer enthalten)
       const payload = {
         street: formData.street?.trim() || null,
         number: formData.number?.trim() || null,
         postcode: formData.postcode?.trim() || null,
         city: formData.city?.trim() || null,
         country: formData.country?.trim() || null,
-        traveltime: formData.traveltime ? `1970-01-01T${formData.traveltime}:00` : null,
-        headquarter: formData.headquarter ?? true,
-        distance: formData.distance ? parseFloat(formData.distance).toFixed(2) : null,
       };
 
-      // Bei CREATE: füge parentId + parentType hinzu
-      if (currentMode === 'create') {
-        payload.parentId = props.parentId;
-        payload.parentType = props.parentType;
+      // Zusätzliche Felder nur für Company/Job-Adressen (nicht für User-Adressen)
+      if (!props.userAddressMode) {
+        payload.traveltime = formData.traveltime ? `1970-01-01T${formData.traveltime}:00` : null;
+        payload.headquarter = formData.headquarter ?? true;
+        payload.distance = formData.distance ? parseFloat(formData.distance).toFixed(2) : null;
       }
 
       let response;
+      
       if (currentMode === 'create') {
-        response = await addressApi.create(payload);
+        // CREATE: Unterscheide zwischen User-Adressen und Company/Job-Adressen
+        if (props.userAddressMode) {
+          // User-Adresse: POST /api/users/me/addresses
+          const { userAddressApi } = await import('@/services/api.js');
+          response = await userAddressApi.create(payload);
+        } else {
+          // Company/Job-Adresse: POST mit parentId + parentType
+          payload.parentId = props.parentId;
+          payload.parentType = props.parentType;
+          response = await addressApi.create(payload);
+        }
       } else {
+        // UPDATE: Nutze standard addressApi.update für alle Typen
         response = await addressApi.update(props.address.id, payload);
       }
 
@@ -104,11 +119,11 @@ const form = useForm({
   },
 });
 
-// Watcher: Initialisiere Picker wenn EditMode aktiviert wird
+// Watcher: Initialisiere Picker wenn EditMode aktiviert wird (nur für Company/Job-Adressen)
 watch(
   () => form.isEditMode.value,
   async (newValue) => {
-    if (newValue) {
+    if (newValue && !props.userAddressMode) {
       await nextTick();
       initTimePicker();
     }
@@ -311,8 +326,8 @@ const formatDistance = (dist) => {
         <span class="detail-value">{{ originalData.country || props.address?.country || '—' }}</span>
       </div>
 
-      <!-- Anfahrtszeit + Entfernung + Hauptsitz (nebeneinander) -->
-      <div class="form-row-flex detail-view-flex">
+      <!-- Anfahrtszeit + Entfernung + Hauptsitz (nur für Company/Job-Adressen) -->
+      <div v-if="!props.userAddressMode" class="form-row-flex detail-view-flex">
         <div class="form-field-group">
           <label class="form-label-combined">Anfahrtszeit (HH:MM)</label>
           <span class="detail-value">{{ formatTraveltime(originalData.traveltime || props.address?.traveltime) }}</span>
@@ -391,8 +406,8 @@ const formatDistance = (dist) => {
           />
         </div>
 
-        <!-- Anfahrtszeit + Entfernung + Hauptsitz (responsive nebeneinander) -->
-        <div class="form-row-flex">
+        <!-- Anfahrtszeit + Entfernung + Hauptsitz (nur für Company/Job-Adressen) -->
+        <div v-if="!props.userAddressMode" class="form-row-flex">
           <!-- Anfahrtszeit -->
           <div class="form-field-group">
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>

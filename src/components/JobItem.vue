@@ -75,10 +75,11 @@ const form = useForm({
       features: formData.features?.trim() || null,
     };
 
-    // Bei CREATE-Mode: füge companyId + addressId hinzu
+    // Bei CREATE-Mode: füge companyId hinzu
+    // WICHTIG: addressId wird NICHT hier mitgeschickt!
+    // Adresse wird separat via updateAddress() nach Job-Erstellung gesetzt.
     if (currentMode === 'create') {
       payload.companyId = props.companyId;
-      payload.addressId = props.job?.addressId || null;
     }
 
     let response;
