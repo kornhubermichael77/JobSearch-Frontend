@@ -35,6 +35,7 @@
 
 import { ref, reactive, watch, nextTick } from 'vue';
 import { createLogger } from '@/utils/logger.js';
+import { parseValidationErrors, getGlobalError } from '@/utils/parseValidationErrors.js';
 
 const log = createLogger('[useForm]');
 
@@ -67,8 +68,11 @@ export const useForm = (options = {}) => {
   // Is saving?
   const isSaving = ref(false);
 
-  // Error message
+  // Error message (global)
   const errorMessage = ref('');
+
+  // Field-level errors from validation (Backend Format parsing)
+  const fieldErrors = ref({});
 
   // Form data (reactive object with all fields)
   const state = reactive({});
@@ -139,12 +143,13 @@ export const useForm = (options = {}) => {
    * Save Form
    * - Validate data
    * - Call onSave callback
-   * - Handle errors
+   * - Handle errors (including Backend validation errors)
    */
   const save = async () => {
     try {
       isSaving.value = true;
       errorMessage.value = '';
+      fieldErrors.value = {};
 
       // Validate if validator provided
       if (validate) {
@@ -165,8 +170,23 @@ export const useForm = (options = {}) => {
       isEditMode.value = false;
       log.debug('Form saved successfully');
     } catch (err) {
-      errorMessage.value = err.message || 'Fehler beim Speichern';
-      log.error('Save error:', err);
+      // Parse Backend validation errors (400/422 status)
+      if (err.response?.status === 400 || err.response?.status === 422) {
+        const parsed = parseValidationErrors(err.response);
+        fieldErrors.value = parsed;
+        
+        // Set global error message from Backend
+        errorMessage.value = getGlobalError(err.response) || 'Validierungsfehler';
+        
+        log.warn('Validation error from Backend:', {
+          fields: Object.keys(parsed),
+          message: errorMessage.value,
+        });
+      } else {
+        // Other error types
+        errorMessage.value = err.message || 'Fehler beim Speichern';
+        log.error('Save error:', err);
+      }
     } finally {
       isSaving.value = false;
     }
@@ -262,6 +282,7 @@ export const useForm = (options = {}) => {
     isEditMode,
     isSaving,
     errorMessage,
+    fieldErrors,
     state,
     showDeleteConfirm,
     showUndoConfirm,

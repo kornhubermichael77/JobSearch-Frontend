@@ -162,9 +162,9 @@ export const jobApi = {
   // PUT /api/jobs/{id}
   update: (id, data) => axiosInstance.put(`/jobs/${id}`, data),
 
-  // PATCH /api/jobs/{id}/addressId (aktualisiere nur die addressId)
-  updateAddressId: (id, addressId) =>
-    axiosInstance.patch(`/jobs/${id}/addressId`, { addressId }),
+  // PATCH /api/jobs/{id}/address (aktualisiere nur die addressId)
+  updateAddress: (id, addressId) =>
+    axiosInstance.patch(`/jobs/${id}/address`, { addressId }),
 
   // DELETE /api/jobs/{id}
   delete: (id) => axiosInstance.delete(`/jobs/${id}`),
