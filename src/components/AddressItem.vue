@@ -944,6 +944,8 @@ const formatDistance = (dist) => {
 
 .time-picker-container .form-control {
   flex: 1;
+  pointer-events: none;            /* ✅ Input nicht klickbar - Icon wird freigelegt */
+  cursor: default;
 }
 
 /**
