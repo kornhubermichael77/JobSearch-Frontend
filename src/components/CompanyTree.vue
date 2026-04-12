@@ -118,10 +118,17 @@ const emit = defineEmits([
 const store = useAppStore();
 
 /**
- * =====================================
  * Computed Properties
  * =====================================
  */
+
+/**
+ * Stelle sicher, dass company.addresses immer ein Array ist
+ * Fallback: Leeres Array wenn undefined
+ */
+const companyAddresses = computed(() => {
+  return props.company?.addresses || [];
+});
 
 /**
  * Ist diese Firma expandiert?
@@ -135,7 +142,15 @@ const isCompanyExpanded = computed(() => {
  * Sind die Adressen dieser Firma angezeigt?
  */
 const areAddressesShown = computed(() => {
-  return store.getters.isAddressListShown(props.company.id);
+  const shown = store.getters.isAddressListShown(props.company.id);
+  // Debug: Log wenn es gezeigt wird
+  if (shown) {
+    log.debug(`📍 Adressen gezeigt für ${props.company.name}`, {
+      hasAddresses: !!props.company.addresses,
+      addressCount: props.company.addresses?.length || 0
+    });
+  }
+  return shown;
 });
 
 /**
@@ -243,6 +258,10 @@ const handleCancelCreateAddress = () => {
  * → Füge zur Firma hinzu und beende create mode
  */
 const handleAddressCreated = (newAddress) => {
+  // Stelle sicher, dass addresses ein Array ist
+  if (!props.company.addresses) {
+    props.company.addresses = [];
+  }
   props.company.addresses.push(newAddress);
   handleCancelCreateAddress();
 };
@@ -260,6 +279,10 @@ const handleUpdateAddress = (address) => {
  * → Entferne aus Array
  */
 const handleDeleteAddress = (addressId) => {
+  if (!props.company.addresses) {
+    log.warn('⚠️ Keine Adressen-Array für Company', props.company.id);
+    return;
+  }
   const idx = props.company.addresses.findIndex(a => a.id === addressId);
   if (idx >= 0) {
     props.company.addresses.splice(idx, 1);
@@ -357,10 +380,10 @@ const handleReset = () => {
          ADRESSEN SECTION
          Nur angezeigt wenn Adressen-Toggle aktiv
          ============================================ -->
-    <div v-if="areAddressesShown" class="addresses-section">
+    <div v-if="areAddressesShown && companyAddresses.length > 0" class="addresses-section">
       <!-- Bestehende Adressen (v-for) -->
       <AddressItem
-        v-for="address in company.addresses"
+        v-for="address in companyAddresses"
         :key="address.id"
         :address="address"
         :parent-type="'company'"
@@ -394,6 +417,21 @@ const handleReset = () => {
         @update="handleAddressCreated"
         @delete="handleCancelCreateAddress"
       />
+    </div>
+
+    <!-- Empty State wenn Adressen angezeigt aber keine vorhanden -->
+    <div v-else-if="areAddressesShown" class="addresses-section">
+      <div class="text-muted text-center py-2">
+        <em>Keine Adressen vorhanden</em>
+      </div>
+      <div class="create-address-button">
+        <button
+          class="btn btn-sm btn-info"
+          @click.stop="handleStartCreateAddress"
+        >
+          + Neue Adresse für {{ company.name }}
+        </button>
+      </div>
     </div>
 
     <!-- ============================================
