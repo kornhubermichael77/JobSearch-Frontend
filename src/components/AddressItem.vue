@@ -93,8 +93,11 @@ const form = useForm({
           // User-Adresse: POST /api/users/me/addresses
           const { userAddressApi } = await import('@/services/api.js');
           response = await userAddressApi.create(payload);
+        } else if (props.parentType === 'company') {
+          // Company-Adresse: POST /api/companies/{companyId}/addresses
+          response = await addressApi.createForCompany(props.parentId, payload);
         } else {
-          // Company/Job-Adresse: POST mit parentId + parentType
+          // Job-Adresse: POST /api/addresses mit parentId + parentType
           payload.parentId = props.parentId;
           payload.parentType = props.parentType;
           response = await addressApi.create(payload);
