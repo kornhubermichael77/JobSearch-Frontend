@@ -155,7 +155,14 @@ watch(
       // Nutze Object.assign um alle Felder zu aktualisieren
       const updatedState = {};
       addressFields.forEach(field => {
-        updatedState[field] = newAddress[field] ?? form.state[field] ?? '';
+        let value = newAddress[field] ?? form.state[field] ?? '';
+        
+        // ✅ CRITICAL: Convert traveltime from "1970-01-01T01:30:00" to "HH:MM"
+        if (field === 'traveltime' && value && value.includes('T')) {
+          value = value.split('T')[1]?.substring(0, 5) || value;  // Extract HH:MM
+        }
+        
+        updatedState[field] = value;
       });
       Object.assign(form.state, updatedState);
       
@@ -244,8 +251,11 @@ const initTimePicker = () => {
  * Formatiere Adresse zur Anzeige
  */
 const formatAddress = () => {
-  // Nutze form.state wenn im Edit-Mode, sonst props.address
-  const addr = form.isEditMode.value && Object.keys(form.state).length > 0 ? form.state : props.address;
+  // ✅ CRITICAL: After save, use form.state even if not in edit mode (props.address updates async)
+  // Use form.state if: (1) in edit mode OR (2) form.state has been recently updated (has content)
+  const hasFormState = form.state.street || form.state.postcode || form.state.city;
+  const addr = (form.isEditMode.value || hasFormState) ? form.state : props.address;
+  
   if (!addr) return '';
   const parts = [addr.street];
   if (addr.number) parts.push(addr.number);
