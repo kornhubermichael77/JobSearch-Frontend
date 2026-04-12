@@ -406,7 +406,7 @@ const handleReset = () => {
          ADRESSEN SECTION
          Nur angezeigt wenn Adressen-Toggle aktiv
          ============================================ -->
-    <div v-if="areAddressesShown" class="addresses-section">
+    <div v-show="areAddressesShown" class="addresses-section">
       <!-- Mit Adressen -->
       <template v-if="companyAddresses.length > 0">
         <!-- Bestehende Adressen (v-for) -->
@@ -441,7 +441,7 @@ const handleReset = () => {
 
       <!-- Form zum neue Adresse erstellen (wenn aktiv) -->
       <AddressItem
-        v-if="isCreatingAddress"
+        v-show="isCreatingAddress"
         :key="`create-${company.id}`"
         :address="null"
         :parent-type="'company'"
