@@ -202,7 +202,7 @@ const isEditMode = computed(() => form.isEditMode.value);
     </div>
 
     <!-- Edit/Create Mode Form -->
-    <div v-else-if="isEditMode" class="company-edit-form">
+    <div v-if="mode === 'edit' || mode === 'create' || isEditMode" class="company-edit-form">
       <!-- Global Error Banner -->
       <div v-if="form.errorMessage.value" class="form-error-banner">
         {{ form.errorMessage.value }}
