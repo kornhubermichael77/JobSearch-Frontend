@@ -289,6 +289,7 @@ const handleSelectAddressFromDropdown = (address) => {
       <!-- Existierende Adresse anzeigen -->
       <template v-if="hasJobAddress">
         <AddressItem
+          :key="`address-${job.addressId}`"
           :address="{
             id: job.addressId,
             street: job.street || null,
