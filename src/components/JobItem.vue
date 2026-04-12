@@ -11,7 +11,7 @@
  * - Status als Select/Radio (APPLIED, INTERVIEW, REJECTED, etc.)
  */
 
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { jobApi } from '@/services/api.js';
 import { useData } from '@/composables/useData.js';
 import { useForm } from '@/composables/useForm.js';
@@ -113,8 +113,8 @@ const form = useForm({
   },
 });
 
-// Computed: isEditMode from form
-const isEditMode = () => form.isEditMode.value;
+// Computed: isEditMode from form (FIXED: Was eine Funktion, sollte computed sein)
+const isEditMode = computed(() => form.isEditMode.value);
 
 /**
  * Formatiere Job-Summary für collapsed view
@@ -279,7 +279,7 @@ const getStatusClass = (status) => {
       <div v-if="isExpanded && props.job && !form.isEditMode.value" class="job-actions" @click.stop>
         <button
           class="btn btn-sm btn-secondary"
-          @click="form.save"
+          @click="form.startEdit()"
           title="Job bearbeiten"
         >
           ✏️
