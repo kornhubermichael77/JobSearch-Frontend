@@ -380,20 +380,28 @@ const handleReset = () => {
          ADRESSEN SECTION
          Nur angezeigt wenn Adressen-Toggle aktiv
          ============================================ -->
-    <div v-if="areAddressesShown && companyAddresses.length > 0" class="addresses-section">
-      <!-- Bestehende Adressen (v-for) -->
-      <AddressItem
-        v-for="address in companyAddresses"
-        :key="address.id"
-        :address="address"
-        :parent-type="'company'"
-        :parent-id="company.id"
-        :is-expanded="store.state.expandedAddresses.has(address.id)"
-        :mode="'view'"
-        @toggle="handleToggleAddress(address.id)"
-        @update="handleUpdateAddress"
-        @delete="handleDeleteAddress(address.id)"
-      />
+    <div v-if="areAddressesShown" class="addresses-section">
+      <!-- Mit Adressen -->
+      <template v-if="companyAddresses.length > 0">
+        <!-- Bestehende Adressen (v-for) -->
+        <AddressItem
+          v-for="address in companyAddresses"
+          :key="address.id"
+          :address="address"
+          :parent-type="'company'"
+          :parent-id="company.id"
+          :is-expanded="store.state.expandedAddresses.has(address.id)"
+          :mode="'view'"
+          @toggle="handleToggleAddress(address.id)"
+          @update="handleUpdateAddress"
+          @delete="handleDeleteAddress(address.id)"
+        />
+      </template>
+
+      <!-- Ohne Adressen: Empty State -->
+      <div v-else class="text-muted text-center py-2">
+        <em>Keine Adressen vorhanden</em>
+      </div>
 
       <!-- Button zum neue Adresse erstellen (wenn nicht gerade eine erstellt wird) -->
       <div v-if="!isCreatingAddress" class="create-address-button">
@@ -419,50 +427,38 @@ const handleReset = () => {
       />
     </div>
 
-    <!-- Empty State wenn Adressen angezeigt aber keine vorhanden -->
-    <div v-else-if="areAddressesShown" class="addresses-section">
-      <div class="text-muted text-center py-2">
-        <em>Keine Adressen vorhanden</em>
-      </div>
-      <div class="create-address-button">
-        <button
-          class="btn btn-sm btn-info"
-          @click.stop="handleStartCreateAddress"
-        >
-          + Neue Adresse für {{ company.name }}
-        </button>
-      </div>
-    </div>
-
     <!-- ============================================
          JOBS SECTION
          Nur angezeigt wenn Jobs-Toggle aktiv
          Delegiert an JobTree für Job-Level Rendering
          ============================================ -->
     <div v-if="areJobsShown" class="jobs-section">
+      <!-- Mit Jobs -->
+      <template v-if="companiesJobs.length > 0">
+        <!-- Jobs Loop: Rendert JEDEN Job mit JobTree -->
+        <JobTree
+          v-for="job in companiesJobs"
+          :key="`job-${job.id}`"
+          :job="job"
+          :company="company"
+          :timelines-map="timelinesMap"
+          :loading-timeline-map="loadingTimelineMap"
+          :communication-statuses="communicationStatuses"
+          :communication-types="communicationTypes"
+          :available-people="availablePeople"
+          @load-timeline="handleLoadTimeline"
+          @next-page="handleNextPage"
+          @prev-page="handlePrevPage"
+          @create-job="handleCreateJob"
+          @filter-by-job="handleFilterByJob"
+          @create-communication="handleCreateCommunication"
+        />
+      </template>
+
       <!-- Empty State wenn keine Jobs -->
-      <div v-if="companiesJobs.length === 0" class="text-muted text-center py-2">
+      <div v-else class="text-muted text-center py-2">
         <em>Keine Jobs vorhanden</em>
       </div>
-
-      <!-- Jobs Loop: Rendert JEDEN Job mit JobTree -->
-      <JobTree
-        v-for="job in companiesJobs"
-        :key="`job-${job.id}`"
-        :job="job"
-        :company="company"
-        :timelines-map="timelinesMap"
-        :loading-timeline-map="loadingTimelineMap"
-        :communication-statuses="communicationStatuses"
-        :communication-types="communicationTypes"
-        :available-people="availablePeople"
-        @load-timeline="handleLoadTimeline"
-        @next-page="handleNextPage"
-        @prev-page="handlePrevPage"
-        @create-job="handleCreateJob"
-        @filter-by-job="handleFilterByJob"
-        @create-communication="handleCreateCommunication"
-      />
     </div>
   </div>
 </template>

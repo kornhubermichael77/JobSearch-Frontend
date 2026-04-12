@@ -298,37 +298,50 @@ const handleAddressCreated = (newAddress) => {
          Nur angezeigt wenn Address-Toggle aktiv
          ============================================ -->
     <div v-if="isAddressShown" class="job-address-section">
-      <!-- Existierende Adresse anzeigen (falls vorhanden) -->
-      <AddressItem
-        v-if="hasJobAddress"
-        :address="{
-          id: job.addressId,
-          street: job.street || null,
-          number: job.number || null,
-          postcode: job.postcode || null,
-          city: job.city || null,
-          country: job.country || null,
-          traveltime: job.traveltime || null,
-          distance: job.distance || null,
-        }"
-        :parent-type="'job'"
-        :parent-id="job.id"
-        :is-expanded="false"
-        :mode="'view'"
-        @toggle="() => {}"
-        @update="(address) => Object.assign(job, address)"
-        @delete="() => {}"
-      />
+      <!-- Existierende Adresse vorhanden -->
+      <template v-if="hasJobAddress && !isCreatingAddress">
+        <AddressItem
+          :address="{
+            id: job.addressId,
+            street: job.street || null,
+            number: job.number || null,
+            postcode: job.postcode || null,
+            city: job.city || null,
+            country: job.country || null,
+            traveltime: job.traveltime || null,
+            distance: job.distance || null,
+          }"
+          :parent-type="'job'"
+          :parent-id="job.id"
+          :is-expanded="false"
+          :mode="'view'"
+          @toggle="() => {}"
+          @update="(address) => Object.assign(job, address)"
+          @delete="() => {}"
+        />
 
-      <!-- Button zum neue Adresse erstellen (wenn nicht vorhanden und nicht gerade eine erstellt wird) -->
-      <div v-else-if="!isCreatingAddress" class="create-address-button">
-        <button
-          class="btn btn-sm btn-info"
-          @click.stop="handleStartCreateAddress"
-        >
-          + Neue Adresse für {{ job.title || `Job ${job.id}` }}
-        </button>
-      </div>
+        <!-- Button zum neue Adresse erstellen -->
+        <div class="create-address-button">
+          <button
+            class="btn btn-sm btn-info"
+            @click.stop="handleStartCreateAddress"
+          >
+            + Neue Adresse für {{ job.title || `Job ${job.id}` }}
+          </button>
+        </div>
+      </template>
+
+      <!-- Keine Adresse vorhanden und nicht gerade eine erstellt -->
+      <template v-else-if="!hasJobAddress && !isCreatingAddress">
+        <div class="create-address-button">
+          <button
+            class="btn btn-sm btn-info"
+            @click.stop="handleStartCreateAddress"
+          >
+            + Neue Adresse für {{ job.title || `Job ${job.id}` }}
+          </button>
+        </div>
+      </template>
 
       <!-- Form zum neue Adresse erstellen (wenn aktiv) -->
       <AddressItem
