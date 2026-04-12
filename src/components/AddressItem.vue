@@ -140,6 +140,36 @@ watch(
   }
 );
 
+// Watcher: Re-sync form.state wenn props.address sich ändert
+// (z.B. wenn Adresse aus- und eingeblendet wird)
+watch(
+  () => props.address,
+  (newAddress) => {
+    if (newAddress && !form.isEditMode.value) {
+      // Nur in View-Mode: Aktualisiere form.state mit neuen Props
+      log.debug('Props.address changed, updating form.state:', newAddress);
+      addressFields.forEach(field => {
+        form.state[field] = newAddress[field] ?? form.state[field];
+      });
+    }
+  },
+  { deep: true }
+);
+
+// Watcher: Stelle form.state wieder her wenn Adresse eingeklappt und dann wieder ausgeklappt wird
+watch(
+  () => props.isExpanded,
+  (newIsExpanded) => {
+    if (newIsExpanded && props.address && !form.isEditMode.value) {
+      // Adresse wurde eingeklappt → Stelle die Daten wieder her
+      log.debug('Address expanded, restoring form.state from props:', props.address);
+      addressFields.forEach(field => {
+        form.state[field] = props.address[field] ?? form.state[field];
+      });
+    }
+  }
+);
+
 /**
  * Locale Decimal Separator für Dezimalzahlen
  */
