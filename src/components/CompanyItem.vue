@@ -94,9 +94,10 @@ const form = useForm({
 
   // Delete callback
   onDelete: async () => {
-    await companyApi.delete(props.company.id);
+    // ⚠️ WICHTIG: Nicht hier löschen! Parent (HierarchicalDataTree) kümmert sich um den API-Delete
+    // CompanyItem emitted nur das Event, damit Parent die volle Kontrolle hat (optimistic delete, rollback, etc.)
     emit('delete', props.company.id);
-    log.debug('Company deleted:', props.company.id);
+    log.debug('Company deleted (event emitted):', props.company.id);
   },
 });
 
