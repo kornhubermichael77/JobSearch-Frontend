@@ -13,7 +13,7 @@
  * - Headquarter Boolean Checkbox
  */
 
-import { ref, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { addressApi, jobApi } from '@/services/api.js';
@@ -141,8 +141,10 @@ const getDecimalSeparator = () => {
 const decimalSeparator = getDecimalSeparator();
 
 /**
- * Initialisiere Flatpickr Time Picker für traveltime (HH:MM only)
+ * Computed Properties für direkten Zugriff auf form-Properties
  */
+const isEditMode = computed(() => form.isEditMode.value);
+const originalData = computed(() => form.originalData || {});
 const initTimePicker = () => {
   const timeInput = document.querySelector('[data-testid="traveltime-picker-input"]');
   if (timeInput) {
