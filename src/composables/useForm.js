@@ -123,7 +123,8 @@ export const useForm = (options = {}) => {
         await nextTick();
         startEdit();
       }
-    }
+    },
+    { immediate: true }  // ← Auch bei initialer Mode reagieren (z.B. create-mode in AddressItem)
   );
 
   // ============================================
@@ -135,6 +136,11 @@ export const useForm = (options = {}) => {
    * Called from watcher when mode changes to 'edit' or 'create'
    */
   const startEdit = () => {
+    // Initialisiere Form-Daten wenn noch nicht geschehen
+    // (Wichtig für create-mode wenn initialData null ist)
+    if (Object.keys(state).length === 0) {
+      initializeFormData(initialData);
+    }
     log.debug(`Started edit mode: ${mode.value}`, { state });
     isEditMode.value = true;
   };
