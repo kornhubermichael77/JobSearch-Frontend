@@ -145,11 +145,12 @@ watch(
 watch(
   () => props.address,
   (newAddress) => {
-    if (newAddress && !form.isEditMode.value) {
-      // Aktualisiere form.state mit neuen Props (auch wenn nicht im editMode)
-      log.debug('Props.address changed, updating form.state:', newAddress);
+    if (newAddress) {
+      // Aktualisiere form.state mit neuen Props - immer, egal ob im editMode oder nicht
+      // Dies ist wichtig wenn Komponente neu gemountet wird nach Ausblenden
+      log.debug('Props.address changed, syncing form.state:', newAddress);
       addressFields.forEach(field => {
-        form.state[field] = newAddress[field] ?? form.state[field];
+        form.state[field] = newAddress[field] !== undefined ? newAddress[field] : form.state[field];
       });
     }
   },
@@ -199,6 +200,10 @@ const initTimePicker = () => {
       // Keine Zeit vorhanden: Aktuelle Zeit verwenden, aber auf Minuten runden (keine Sekunden)
       const now = new Date();
       defaultDate = new Date(1970, 0, 1, now.getHours(), now.getMinutes(), 0);
+      // Setze auch form.state.traveltime mit der aktuellen Zeit
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      form.state.traveltime = `${hours}:${minutes}`;
     }
     
     travelTimePickerInstance.value = flatpickr(timeInput, {
