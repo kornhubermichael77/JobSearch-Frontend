@@ -19,6 +19,7 @@ import 'flatpickr/dist/flatpickr.min.css';
 import { addressApi, jobApi } from '@/services/api.js';
 import { useForm } from '@/composables/useForm.js';
 import { createLogger } from '@/utils/logger.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
 import { PropValidators } from '@/utils/propValidators.js';
 
 const log = createLogger('[AddressItem]');
@@ -44,6 +45,33 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['toggle', 'update', 'delete']);
+
+// 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
+const editorConflict = useEditorConflict();
+
+/**
+ * Konstruiere eindeutige Editor-ID für diese Adresse
+ * Format: "address-{id}-edit" oder "address-create-{parentId}" für neue
+ */
+const elementId = computed(() => {
+  if (props.address?.id) {
+    return `address-${props.address.id}-edit`;
+  }
+  // Für Create-Mode: Nutze parentType + parentId als Fallback
+  return `address-create-${props.parentType}-${props.parentId}`;
+});
+
+/**
+ * Safe wrapper um startEdit - prüft Konflikte vorher
+ * Wird aufgerufen von Edit-Button im Template
+ * 🔒 Wenn anderes Element editiert wird: Notification + Block
+ */
+const safeStartEdit = () => {
+  if (editorConflict.canStartEdit(elementId.value)) {
+    form.startEdit();  // ✅ OK - InEdit-Mode gehen
+  }
+  // ❌ Wenn nicht: useEditorConflict zeigt Notification
+};
 
 // Address form fields
 // Bei userAddressMode: nur 5 Felder (nicht traveltime, headquarter, distance)
@@ -108,6 +136,9 @@ const form = useForm({
       }
 
       emit('update', response.data);
+      
+      // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach erfolgreichem Save
+      editorConflict.stopEdit(elementId.value);
 
       // Update form.state mit den neuesten Daten vom Server (für View-Mode Anzeige)
       if (response.data) {
@@ -125,9 +156,13 @@ const form = useForm({
     if (action === 'delete') {
       emit('delete', props.address?.id);
     }
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel
+    editorConflict.stopEdit(elementId.value);
   },
   onDelete: async () => {
     await addressApi.delete(props.address.id);
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Delete
+    editorConflict.stopEdit(elementId.value);
   },
 });
 
@@ -333,7 +368,7 @@ const formatDistance = (dist) => {
         <div class="address-actions" @click.stop v-if="isExpanded && props.address && props.parentType !== 'job'">
           <button
             class="btn btn-sm btn-secondary"
-            @click="form.startEdit()"
+            @click="safeStartEdit()"
             title="Adresse bearbeiten"
           >
             ✏️

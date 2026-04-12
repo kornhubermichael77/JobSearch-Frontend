@@ -14,6 +14,7 @@ import { companyApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 import { useForm } from '@/composables/useForm.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
 
 const log = createLogger('[CompanyItem]');
 

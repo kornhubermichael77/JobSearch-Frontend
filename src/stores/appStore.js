@@ -150,6 +150,20 @@ const state = reactive({
 
   /**
    * ============================================
+   * ACTIVE EDITOR TRACKING (Variante B)
+   * ============================================
+   * 
+   * Zentrale Verwaltung: Nur EINE Entity kann gleichzeitig editiert/erstellt werden
+   * Format: "type-id-mode"
+   * Z.B.: "company-5-edit", "address-20-create", "communication-42-create"
+   * null = kein Editor aktiv
+   * 
+   * Damit garantieren wir: Nur ein Element zur Zeit ist changeable
+   */
+  activeEditorId: null,
+
+  /**
+   * ============================================
    * ENUMS UND DATEN CACHES
    * ============================================
    * 
@@ -247,6 +261,28 @@ const getters = {
    * Wie viele Jobs sind gerade expanded?
    */
   expandedJobsCount: computed(() => state.expandedJobs.size),
+
+  /**
+   * Ist gerade EIN Element im Edit/Create-Mode?
+   * activeEditorId z.B.: "company-5-edit" oder "address-20-create"
+   */
+  hasActiveEditor: computed(() => state.activeEditorId !== null),
+
+  /**
+   * Welche Editor-ID ist gerade aktiv? (für Debugging)
+   */
+  getActiveEditorId: computed(() => state.activeEditorId),
+
+  /**
+   * Kann ein bestimmtes Element in Edit-Mode gehen?
+   * Gibt true wenn: Es ist kein anderes Element editiert
+   * oder: Es ist das GLEICHE Element (erlaubt Edit→Edit Wechsel)
+   */
+  canEditElement: (elementId) => {
+    if (!state.activeEditorId) return true;  // Nichts aktiv → ja
+    if (state.activeEditorId === elementId) return true;  // Gleiche Element → ja
+    return false;  // Anderes Element aktiv → nein
+  },
 };
 
 /**
@@ -497,6 +533,62 @@ const actions = {
 
   /**
    * ============================================
+   * ACTIVE EDITOR ACTIONS (Variante B)
+   * ============================================
+   * 
+   * Zentrale Verwaltung: Nur ein Element darf gleichzeitig editiert/erstellt werden
+   */
+
+  /**
+   * Versuche ein Element in Edit/Create-Mode zu setzen
+   * Gibt true zurück wenn möglich, false wenn konflikt
+   * 
+   * Format elementId: "company-5-edit" oder "address-20-create"
+   * 
+   * Nutze in Komponenten wie:
+   * if (store.actions.startEditingElement(elementId)) {
+   *   form.startEdit()  // Nur wenn collision-free
+   * } else {
+   *   form.showBlockedToast()  // UI informiert User
+   * }
+   */
+  startEditingElement(elementId) {
+    if (state.activeEditorId === null || state.activeEditorId === elementId) {
+      state.activeEditorId = elementId;
+      log.debug(`✏️ Element gegenwärtig editierbar: ${elementId}`);
+      return true;
+    } else {
+      log.warn(`🚫 Konflikt: ${elementId} kann nicht editiert werden, weil ${state.activeEditorId} aktiv ist`);
+      return false;
+    }
+  },
+
+  /**
+   * Beende das Editieren des Elements
+   * (Aufgerufen nach Speichern ODER Abbrechen)
+   */
+  stopEditingElement(elementId) {
+    if (state.activeEditorId === elementId) {
+      state.activeEditorId = null;
+      log.debug(`✅ Editor beendet: ${elementId}`);
+    }
+  },
+
+  /**
+   * Erzwinge das Beenden aller Edits (bei Mode-Wechsel zu neuem Element)
+   * Gibt die alte Editor-ID zurück
+   */
+  forceStopAllEditing() {
+    const previousId = state.activeEditorId;
+    state.activeEditorId = null;
+    if (previousId) {
+      log.debug(`⚠️ Editieren erzwungen beendet: ${previousId} → null`);
+    }
+    return previousId;
+  },
+
+  /**
+   * ============================================
    * CREATE/EDIT MODE ACTIONS
    * ============================================
    */
@@ -640,6 +732,7 @@ const actions = {
       editingCompanyId: null,
       creatingJobForCompanyId: null,
       creatingAddressForCompanyId: null,
+      activeEditorId: null,  // ✅ Auch Active Editor zurücksetzen
     });
     
     log.debug('✅ Store komplett zurückgesetzt');
@@ -712,5 +805,10 @@ export function useAppStore() {
 
     toggleAddressList: (companyId) => actions.toggleAddressList(companyId),
     toggleAddressDropdown: (jobId) => actions.toggleAddressDropdown(jobId),
+
+    // ✅ Active Editor Management (Variante B)
+    startEditingElement: (elementId) => actions.startEditingElement(elementId),
+    stopEditingElement: (elementId) => actions.stopEditingElement(elementId),
+    forceStopAllEditing: () => actions.forceStopAllEditing(),
   };
 }

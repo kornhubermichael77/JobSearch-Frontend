@@ -33,6 +33,7 @@
 import { ref } from 'vue';
 import TimelineItem from './TimelineItem.vue';
 import { createLogger } from '@/utils/logger.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
 
 const log = createLogger('[CommunicationsList]');
 
@@ -65,6 +66,15 @@ const props = defineProps({
 
 const emit = defineEmits(['next-page', 'prev-page', 'update', 'delete', 'create']);
 
+// 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
+const editorConflict = useEditorConflict();
+
+/**
+ * Konstruiere eindeutige Editor-ID für das Create-Form
+ * Format: "communication-create-{jobId}" da wir nur 1 Create-Form pro Job haben
+ */
+const createElementId = `communication-create-${props.jobId}`;
+
 /**
  * State für Expand/Collapse einzelner Kommunikationen
  */
@@ -80,15 +90,23 @@ const toggleCommunication = (commId) => {
 };
 
 const handleStartCreate = () => {
-  creatingCommunicationMode.value = true;
+  // 🔒 PRÜFUNG: Darf neue Kommunikation erstellt werden?
+  if (editorConflict.canStartEdit(createElementId)) {
+    creatingCommunicationMode.value = true;  // ✅ OK - Create-Mode aktivieren
+  }
+  // ❌ Wenn nicht: useEditorConflict zeigt Notification
 };
 
 const handleCancelCreate = () => {
   creatingCommunicationMode.value = false;
+  // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel
+  editorConflict.stopEdit(createElementId);
 };
 
 const handleCommunicationCreated = (newCommunication) => {
   creatingCommunicationMode.value = false;
+  // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach erfolgreichem Create
+  editorConflict.stopEdit(createElementId);
   emit('create', newCommunication);
   log.debug('Neue Kommunikation erstellt:', newCommunication);
 };

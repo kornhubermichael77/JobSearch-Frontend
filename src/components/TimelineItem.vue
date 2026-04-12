@@ -18,6 +18,7 @@ import 'flatpickr/dist/flatpickr.min.css';
 import { communicationApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
 
 const log = createLogger('[TimelineItem]');
 
@@ -39,6 +40,21 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'edit', 'delete', 'update']);
 
+// 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
+const editorConflict = useEditorConflict();
+
+/**
+ * Konstruiere eindeutige Editor-ID für diese Kommunikation
+ * Format: "communication-{id}-edit" oder "communication-create-{jobId}" für neue
+ */
+const elementId = computed(() => {
+  if (props.communication?.id) {
+    return `communication-${props.communication.id}-edit`;
+  }
+  // Für Create-Mode: Nutze jobId als Fallback
+  return `communication-create-${props.jobId}`;
+});
+
 /**
  * ✨ Auto-Aktiviere Edit-Modus wenn CREATE-Mode startet
  */
@@ -47,7 +63,7 @@ watch(
   async (newMode) => {
     if (newMode === 'create') {
       await nextTick();
-      startEdit();
+      safeStartEdit();  // 🔒 Nutz safe wrapper für Konflikt-prüfung
     }
   },
   { immediate: true }
@@ -164,6 +180,18 @@ const statusBadgeColor = (status) => {
     INFORMATION_ERHALTEN: 'primary',
   };
   return colors[status] || 'secondary';
+};
+
+/**
+ * Safe wrapper um startEdit - prüft Konflikte vorher
+ * Wird aufgerufen von Edit-Button im Template oder Auto-Trigger bei Create-Mode
+ * 🔒 Wenn anderes Element editiert wird: Notification + Block
+ */
+const safeStartEdit = async () => {
+  if (editorConflict.canStartEdit(elementId.value)) {
+    await startEdit();  // ✅ OK - In Edit-Mode gehen
+  }
+  // ❌ Wenn nicht: useEditorConflict zeigt Notification
 };
 
 /**
@@ -344,6 +372,9 @@ const saveChanges = async () => {
     // Emit update Event mit neuen Daten
     emit('update', response.data);
     
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach erfolgreichem Save
+    editorConflict.stopEdit(elementId.value);
+    
     // Mode beenden
     isEditMode.value = false;
   } catch (err) {
@@ -368,6 +399,8 @@ const confirmUndo = () => {
   // Im CREATE-Mode: Ganze TimelineItem aus UI entfernen
   if (props.mode === 'create') {
     emit('delete');
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Delete in create-mode
+    editorConflict.stopEdit(elementId.value);
     return;
   }
   
@@ -377,6 +410,9 @@ const confirmUndo = () => {
   showUndoConfirm.value = false;
   errorMessage.value = '';
   
+  // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel in edit-mode
+  editorConflict.stopEdit(elementId.value);
+
   if (datePickerInstance.value) {
     datePickerInstance.value.destroy();
     datePickerInstance.value = null;
@@ -501,7 +537,7 @@ const shouldShowField = (fieldName) => {
       <div v-if="isExpanded && !isEditMode && props.mode === 'create'" class="timeline-actions">
         <button
           class="btn btn-sm btn-outline-primary"
-          @click.stop="startEdit"
+          @click.stop="safeStartEdit"
           title="Bearbeiten"
         >
           ✏️ Bearbeiten

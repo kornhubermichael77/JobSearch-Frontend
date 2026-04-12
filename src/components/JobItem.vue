@@ -17,6 +17,7 @@ import { useData } from '@/composables/useData.js';
 import { useForm } from '@/composables/useForm.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
 
 const log = createLogger('[JobItem]');
 
@@ -40,6 +41,33 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['toggle', 'update', 'delete', 'toggle-addresses', 'toggle-communications']);
+
+// 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
+const editorConflict = useEditorConflict();
+
+/**
+ * Konstruiere eindeutige Editor-ID für diesen Job
+ * Format: "job-{id}-edit" oder "job-create-{companyId}" für neue
+ */
+const elementId = computed(() => {
+  if (props.job?.id) {
+    return `job-${props.job.id}-edit`;
+  }
+  // Für Create-Mode: Nutze companyId als Fallback
+  return `job-create-${props.companyId}`;
+});
+
+/**
+ * Safe wrapper um startEdit - prüft Konflikte vorher
+ * Wird aufgerufen von Edit-Button im Template
+ * 🔒 Wenn anderes Element editiert wird: Notification + Block
+ */
+const safeStartEdit = () => {
+  if (editorConflict.canStartEdit(elementId.value)) {
+    form.startEdit();  // ✅ OK - In Edit-Mode gehen
+  }
+  // ❌ Wenn nicht: useEditorConflict zeigt Notification
+};
 
 // Job form fields
 const jobFields = ['found', 'source', 'url', 'text', 'status', 'mail', 'mailPerson', 'tel', 'telPerson', 'teilzeit', 'gleitzeit', 'homeoffice', 'features'];
@@ -92,6 +120,9 @@ const form = useForm({
     // Emit updated job
     emit('update', response.data);
 
+    // � CLEANUP: Editor-Konflikt-State aufräumen nach erfolgreichem Save
+    editorConflict.stopEdit(elementId.value);
+
     // 🔄 Smart Store Updates (Option B: Data Consistency)
     const { refreshJobFilterAfterSave, updateJobInStore } = useData();
     updateJobInStore(response.data); // Update Job im Store
@@ -107,9 +138,13 @@ const form = useForm({
         emit('delete');
       }
     }
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel
+    editorConflict.stopEdit(elementId.value);
   },
   onDelete: async () => {
     // Delete logic handled in onCancel
+    // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Delete
+    editorConflict.stopEdit(elementId.value);
   },
 });
 
@@ -279,7 +314,7 @@ const getStatusClass = (status) => {
       <div v-if="isExpanded && props.job && !form.isEditMode.value" class="job-actions" @click.stop>
         <button
           class="btn btn-sm btn-secondary"
-          @click="form.startEdit()"
+          @click="safeStartEdit()"
           title="Job bearbeiten"
         >
           ✏️
