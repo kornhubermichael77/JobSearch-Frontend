@@ -88,20 +88,17 @@ const form = useForm({
       let response;
       
       if (currentMode === 'create') {
-        // CREATE: Unterscheide zwischen User-Adressen und Company/Job-Adressen
+        // CREATE: Alle Adressen verwenden /api/addresses
         if (props.userAddressMode) {
-          // User-Adresse: POST /api/users/me/addresses
-          const { userAddressApi } = await import('@/services/api.js');
-          response = await userAddressApi.create(payload);
+          // User-Adresse: keine zusätzlichen Felder
         } else if (props.parentType === 'company') {
-          // Company-Adresse: POST /api/companies/{companyId}/addresses
-          response = await addressApi.createForCompany(props.parentId, payload);
-        } else {
-          // Job-Adresse: POST /api/addresses mit parentId + parentType
-          payload.parentId = props.parentId;
-          payload.parentType = props.parentType;
-          response = await addressApi.create(payload);
+          // Company-Adresse: companyId im Body
+          payload.companyId = props.parentId;
+        } else if (props.parentType === 'job') {
+          // Job-Adresse: jobId im Body
+          payload.jobId = props.parentId;
         }
+        response = await addressApi.create(payload);
       } else {
         // UPDATE: Nutze standard addressApi.update für alle Typen
         response = await addressApi.update(props.address.id, payload);
@@ -256,8 +253,8 @@ const formatDistance = (dist) => {
           <span class="address-text">{{ formatAddress() }}</span>
         </div>
 
-        <!-- Action Buttons (nur im expanded view) -->
-        <div class="address-actions" @click.stop v-if="isExpanded && props.address">
+        <!-- Action Buttons (nur im expanded view und nur für Company-Adressen) -->
+        <div class="address-actions" @click.stop v-if="isExpanded && props.address && props.parentType !== 'job'">
           <button
             class="btn btn-sm btn-secondary"
             @click="form.save"
@@ -295,7 +292,7 @@ const formatDistance = (dist) => {
             ↶ Verwerfen
           </button>
           <button
-            v-if="props.address"
+            v-if="props.address && props.parentType !== 'job'"
             class="btn btn-danger btn-sm"
             @click="form.requestDelete()"
             :disabled="form.isSaving.value"
