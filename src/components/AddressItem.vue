@@ -53,6 +53,7 @@ const addressFields = props.userAddressMode
 
 // Time Picker instance ref für traveltime
 const travelTimePickerInstance = ref(null);
+const travelTimeInputRef = ref(null);  // ✅ Template Ref statt querySelector
 
 // Initialize useForm composable
 const form = useForm({
@@ -81,7 +82,7 @@ const form = useForm({
       // Zusätzliche Felder nur für Company/Job-Adressen (nicht für User-Adressen)
       if (!props.userAddressMode) {
         payload.traveltime = formData.traveltime ? `1970-01-01T${formData.traveltime}:00` : null;
-        payload.headquarter = formData.headquarter ?? true;
+        payload.headquarter = formData.headquarter === true;  // ✅ Explicit boolean conversion
         payload.distance = formData.distance ? parseFloat(formData.distance).toFixed(2) : null;
       }
 
@@ -183,7 +184,7 @@ const decimalSeparator = getDecimalSeparator();
  */
 const isEditMode = computed(() => form.isEditMode.value);
 const initTimePicker = () => {
-  const timeInput = document.querySelector('[data-testid="traveltime-picker-input"]');
+  const timeInput = travelTimeInputRef.value;  // ✅ Nutze Template Ref statt querySelector
   if (timeInput) {
     if (travelTimePickerInstance.value) {
       travelTimePickerInstance.value.destroy();
@@ -481,10 +482,12 @@ const formatDistance = (dist) => {
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
             <div class="time-picker-container">
               <input
+                ref="travelTimeInputRef"
                 id="traveltime"
                 v-model="form.state.traveltime"
                 type="text"
                 class="form-control"
+                style="pointer-events: none; cursor: default;"
                 placeholder="00:00"
                 data-testid="traveltime-picker-input"
               />
