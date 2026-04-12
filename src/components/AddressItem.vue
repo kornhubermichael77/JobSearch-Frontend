@@ -227,7 +227,7 @@ const initTimePicker = () => {
       enableSeconds: false,                // Keine Sekunden anzeigen
       defaultDate: defaultDate,
       clickOpens: false,                   // ✅ Nur Icon öffnet Picker, nicht Textfeld
-      appendTo: document.body,             // ✅ Icon wird von flatpickr generiert
+      // appendTo: document.body removed - icon renders inline with input
       onChange: (selectedDates) => {
         if (selectedDates[0]) {
           const d = selectedDates[0];
