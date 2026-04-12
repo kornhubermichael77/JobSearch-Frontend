@@ -330,13 +330,21 @@ const actions = {
     state.expandedCompanies.clear();
     state.expandedJobs.clear();
     state.expandedAddresses.clear();
+    state.expandedCommunications.clear();
     state.expandedJobsListsByCompanyId.clear();
+    state.expandedAddressListsByCompanyId.clear();
+    state.expandedAddressListsByJobId.clear();
+    state.expandedCommunicationsListsByJobId.clear();
 
     log.debug('✅ Alle Expand-States gelöscht (alles zugeklappt):', {
       companiesCount: state.expandedCompanies.size,
       jobsCount: state.expandedJobs.size,
       addressesCount: state.expandedAddresses.size,
-      jobsListsCount: state.expandedJobsListsByCompanyId.size
+      communicationsCount: state.expandedCommunications.size,
+      jobsListsCount: state.expandedJobsListsByCompanyId.size,
+      addressListsByCompanyCount: state.expandedAddressListsByCompanyId.size,
+      addressListsByJobCount: state.expandedAddressListsByJobId.size,
+      communicationsListsByJobCount: state.expandedCommunicationsListsByJobId.size
     });
   },
 
