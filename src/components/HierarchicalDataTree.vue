@@ -209,9 +209,35 @@ const handleCompanyDelete = async (companyId) => {
   try {
     log.debug('🗑️ Lösche Company:', companyId);
 
-    // DELETE /api/companies/{companyId}
-    // Backend macht Cascade-Delete der Jobs + Communications
-    await companyApi.delete(companyId);
+    // ✅ OPTIMISTIC DELETE: Company aus UI entfernen BEVOR API aufgerufen wird
+    // Damit fühlt sich das App responsiv an, auch wenn die API 404 zurückgibt
+    const companyIndex = props.companies.findIndex(c => c.id === companyId);
+    const deletedCompany = companyIndex >= 0 ? props.companies[companyIndex] : null;
+    
+    if (deletedCompany) {
+      props.companies.splice(companyIndex, 1);
+      log.debug('✅ Company OptimisticDelete aus UI entfernt:', companyId);
+    }
+
+    // 🔄 Store Cleanup: Expand-States aufräumen
+    if (store.state.expandedCompanies.has(companyId)) {
+      store.state.expandedCompanies.delete(companyId);
+    }
+
+    try {
+      // DELETE /api/companies/{companyId}
+      // Backend macht Cascade-Delete der Jobs + Communications
+      await companyApi.delete(companyId);
+      log.debug('✅ Company auf Backend gelöscht:', companyId);
+    } catch (apiErr) {
+      // ⚠️ API-Fehler: Company wieder in UI einfügen (Rollback)
+      log.warn('⚠️ API-Fehler beim Löschen, rollback LocalState:', apiErr.message);
+      if (deletedCompany && companyIndex >= 0) {
+        props.companies.splice(companyIndex, 0, deletedCompany);
+        log.debug('✅ Company zurück in UI eingefügt (Rollback)');
+      }
+      throw apiErr; // Re-throw für äußeren catch
+    }
 
     // 🔄 CLEANUP: Lokale Caches aufräumen
     if (props.jobsMap?.[companyId]) {
@@ -230,22 +256,6 @@ const handleCompanyDelete = async (companyId) => {
         props.allJobsForFilter.push(...filtered);
         log.debug(`✅ ${originalLength - filtered.length} Job(s) aus Filter-Liste entfernt`);
       }
-    }
-
-    // Timelines für alle betroffenen Jobs löschen
-    // (Sie gehören allen Jobs dieser Company, aber wir kennen die Job-IDs nicht)
-    // → Das Backend macht CASCADE anyway
-
-    // ✅ UI aktualisieren: Company aus Liste entfernen
-    const companyIndex = props.companies.findIndex(c => c.id === companyId);
-    if (companyIndex >= 0) {
-      props.companies.splice(companyIndex, 1);
-      log.debug('✅ Company aus UI entfernt:', companyId);
-    }
-
-    // 🔄 Store Cleanup: Expand-States aufräumen
-    if (store.state.expandedCompanies.has(companyId)) {
-      store.state.expandedCompanies.delete(companyId);
     }
 
   } catch (err) {
