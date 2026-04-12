@@ -418,9 +418,9 @@ const handleReset = () => {
           :parent-id="company.id"
           :is-expanded="store.state.expandedAddresses.has(address.id)"
           :mode="'view'"
-          @toggle="handleToggleAddress(address.id)"
-          @update="handleUpdateAddress"
-          @delete="handleDeleteAddress(address.id)"
+          @toggle="() => handleToggleAddress(address.id)"
+          @update="(addr) => handleUpdateAddress(addr)"
+          @delete="() => handleDeleteAddress(address.id)"
         />
       </template>
 
