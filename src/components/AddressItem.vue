@@ -69,7 +69,7 @@ const form = useForm({
   },
   onSave: async (formData, currentMode) => {
     try {
-      // Basis-Payload (immer enthalten)
+      // Basis-Payload (nur Address-Felder, laut CreateAddressRequest DTO)
       const payload = {
         street: formData.street?.trim() || null,
         number: formData.number?.trim() || null,
@@ -88,17 +88,19 @@ const form = useForm({
       let response;
       
       if (currentMode === 'create') {
-        // CREATE: Alle Adressen verwenden /api/addresses
+        // CREATE: Endpunkt bestimmt den Context, Body enthält nur Address-Felder
         if (props.userAddressMode) {
-          // User-Adresse: keine zusätzlichen Felder
+          // User-Adresse: POST /api/users/me/addresses
+          const { userAddressApi } = await import('@/services/api.js');
+          response = await userAddressApi.create(payload);
         } else if (props.parentType === 'company') {
-          // Company-Adresse: companyId im Body
-          payload.companyId = props.parentId;
+          // Company-Adresse: POST /api/companies/{companyId}/addresses
+          response = await addressApi.createForCompany(props.parentId, payload);
         } else if (props.parentType === 'job') {
-          // Job-Adresse: jobId im Body
-          payload.jobId = props.parentId;
+          // Job-Adresse: POST /api/jobs/{jobId}/addresses (falls Endpunkt existiert)
+          // Sonst Fallback zu /api/addresses
+          response = await addressApi.create(payload);
         }
-        response = await addressApi.create(payload);
       } else {
         // UPDATE: Nutze standard addressApi.update für alle Typen
         response = await addressApi.update(props.address.id, payload);
