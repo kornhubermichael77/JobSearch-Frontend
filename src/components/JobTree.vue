@@ -22,7 +22,7 @@
  *      └─ JobTimeline.vue (wenn Timeline expandiert)
  */
 
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import JobItem from './JobItem.vue';
 import AddressItem from './AddressItem.vue';
 import JobTimeline from './JobTimeline.vue';
@@ -102,6 +102,11 @@ const emit = defineEmits([
  * - creating/editing modes
  */
 const store = useAppStore();
+
+/**
+ * Local State für Address Dropdown
+ */
+const showAddressDropdown = ref(false);
 
 /**
  * =====================================
@@ -310,17 +315,17 @@ const handleSelectAddressFromDropdown = (address) => {
           <button
             class="btn btn-sm btn-info dropdown-toggle"
             type="button"
-            data-bs-toggle="dropdown"
-            aria-expanded="false"
+            @click="showAddressDropdown = !showAddressDropdown"
+            :aria-expanded="showAddressDropdown"
           >
             {{ hasJobAddress ? '🔄 Adresse ändern' : '➕ Adresse aus Firma zuordnen' }}
           </button>
-          <ul class="dropdown-menu">
+          <ul class="dropdown-menu" :class="{ show: showAddressDropdown }">
             <li v-for="address in companyAddresses" :key="address.id">
               <button
                 type="button"
                 class="dropdown-item"
-                @click.stop="handleSelectAddressFromDropdown(address)"
+                @click.stop="() => { handleSelectAddressFromDropdown(address); showAddressDropdown = false; }"
               >
                 {{ address.street }} {{ address.number }}, {{ address.postcode }} {{ address.city }}
               </button>
@@ -392,12 +397,26 @@ const handleSelectAddressFromDropdown = (address) => {
   /* Dropdown für Adresszuweisung */
   margin-top: 8px;
   margin-bottom: 8px;
+  position: relative;
+}
+
+.assign-address-dropdown .dropdown {
+  position: relative;
 }
 
 .assign-address-dropdown .dropdown-menu {
   /* Dropdown-Menü Styling */
   max-height: 250px;
   overflow-y: auto;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1000;
+  display: none;
+}
+
+.assign-address-dropdown .dropdown-menu.show {
+  display: block;
 }
 
 .assign-address-dropdown .dropdown-item {
