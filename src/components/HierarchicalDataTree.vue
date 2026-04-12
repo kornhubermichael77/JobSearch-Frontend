@@ -224,17 +224,30 @@ const handleCompanyDelete = async (companyId) => {
       store.state.expandedCompanies.delete(companyId);
     }
 
+    // ⚠️ FILTER CLEANUP (optimistic): Wenn die gelöschte Company im Filter war, Filter zurücksetzen
+    // Verhindert Auto-Refetch auf die nicht mehr existierend Ressource
+    const wasInFilter = store.state.filters?.companyId === companyId;
+    if (wasInFilter) {
+      store.state.filters.companyId = null;
+      store.state.filters.jobId = null; // Jobs sind auch weg (Cascade)
+      log.debug('✅ Filter zurückgesetzt (optimistic): gelöschte Company war im Filter');
+    }
+
     try {
       // DELETE /api/companies/{companyId}
       // Backend macht Cascade-Delete der Jobs + Communications
       await companyApi.delete(companyId);
       log.debug('✅ Company auf Backend gelöscht:', companyId);
     } catch (apiErr) {
-      // ⚠️ API-Fehler: Company wieder in UI einfügen (Rollback)
+      // ⚠️ API-Fehler: Company wieder in UI einfügen + Filter restaurieren (Rollback)
       log.warn('⚠️ API-Fehler beim Löschen, rollback LocalState:', apiErr.message);
       if (deletedCompany && companyIndex >= 0) {
         props.companies.splice(companyIndex, 0, deletedCompany);
         log.debug('✅ Company zurück in UI eingefügt (Rollback)');
+      }
+      if (wasInFilter && store.state.filters) {
+        store.state.filters.companyId = companyId;
+        log.debug('✅ Filter restauriert (Rollback):', companyId);
       }
       throw apiErr; // Re-throw für äußeren catch
     }
