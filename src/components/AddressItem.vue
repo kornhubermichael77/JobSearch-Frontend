@@ -259,7 +259,7 @@ const formatDistance = (dist) => {
         <div class="address-actions" @click.stop v-if="isExpanded && props.address && props.parentType !== 'job'">
           <button
             class="btn btn-sm btn-secondary"
-            @click="form.save"
+            @click="form.startEdit()"
             title="Adresse bearbeiten"
           >
             ✏️
