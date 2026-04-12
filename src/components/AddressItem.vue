@@ -53,6 +53,7 @@ const addressFields = props.userAddressMode
 
 // Time Picker instance ref für traveltime
 const travelTimePickerInstance = ref(null);
+const travelTimeInputRef = ref(null);
 
 // Initialize useForm composable
 const form = useForm({
@@ -183,7 +184,7 @@ const decimalSeparator = getDecimalSeparator();
  */
 const isEditMode = computed(() => form.isEditMode.value);
 const initTimePicker = () => {
-  const timeInput = document.querySelector('[data-testid="traveltime-picker-input"]');
+  const timeInput = travelTimeInputRef.value;
   if (timeInput) {
     if (travelTimePickerInstance.value) {
       travelTimePickerInstance.value.destroy();
@@ -477,17 +478,29 @@ const formatDistance = (dist) => {
         <!-- Anfahrtszeit + Entfernung + Hauptsitz (nur für Company/Job-Adressen) -->
         <div v-if="!props.userAddressMode" class="form-row-flex">
           <!-- Anfahrtszeit -->
+          <!-- Anfahrtszeit (mit Time Picker) -->
           <div class="form-field-group">
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
-            <input
-              id="traveltime"
-              v-model="form.state.traveltime"
-              type="text"
-              class="form-control"
-              placeholder="00:00"
-              data-testid="traveltime-picker-input"
-              readonly
-            />
+            <div class="input-group">
+              <input
+                ref="travelTimeInputRef"
+                id="traveltime"
+                v-model="form.state.traveltime"
+                type="text"
+                class="form-control"
+                placeholder="00:00"
+                data-testid="traveltime-picker-input"
+                readonly
+              />
+              <button 
+                class="btn btn-outline-secondary"
+                type="button"
+                @click.stop="travelTimeInputRef?.focus()"
+                title="Anfahrtszeit auswählen"
+              >
+                🕐
+              </button>
+            </div>
           </div>
 
           <!-- Distance -->
