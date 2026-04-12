@@ -225,8 +225,8 @@ const initTimePicker = () => {
       time_24hr: true,
       enableSeconds: false,                // Keine Sekunden anzeigen
       defaultDate: defaultDate,
-      clickOpens: true,                    // Picker öffnet sich beim Klick auf Input
-      appendTo: document.body,
+      wrap: true,                          // Wrap input mit Icon-Button (flatpickr native)
+      clickOpens: true,                    // Picker öffnet sich beim Klick
       onChange: (selectedDates) => {
         if (selectedDates[0]) {
           const d = selectedDates[0];
@@ -479,16 +479,15 @@ const formatDistance = (dist) => {
           <!-- Anfahrtszeit -->
           <div class="form-field-group">
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
-            <div class="input-group">
-              <input
-                id="traveltime"
-                v-model="form.state.traveltime"
-                type="text"
-                class="form-control"
-                placeholder="00:00"
-                data-testid="traveltime-picker-input"
-              />
-            </div>
+            <input
+              id="traveltime"
+              v-model="form.state.traveltime"
+              type="text"
+              class="form-control"
+              placeholder="00:00"
+              data-testid="traveltime-picker-input"
+              data-input
+            />
           </div>
 
           <!-- Distance -->
