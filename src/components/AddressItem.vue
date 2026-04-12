@@ -107,6 +107,15 @@ const form = useForm({
       }
 
       emit('update', response.data);
+
+      // Update form.state mit den neuesten Daten vom Server (für View-Mode Anzeige)
+      if (response.data) {
+        addressFields.forEach(field => {
+          form.state[field] = response.data[field] ?? form.state[field];
+        });
+        form.originalData.value = { ...form.state };
+        log.debug('Address updated in form:', form.state);
+      }
     } catch (err) {
       throw new Error('Fehler beim Speichern: ' + (err.response?.data?.message || err.message));
     }
