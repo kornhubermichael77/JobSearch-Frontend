@@ -113,7 +113,6 @@ const form = useForm({
         addressFields.forEach(field => {
           form.state[field] = response.data[field] ?? form.state[field];
         });
-        form.originalData.value = { ...form.state };
         log.debug('Address updated in form:', form.state);
       }
     } catch (err) {
@@ -155,7 +154,6 @@ const decimalSeparator = getDecimalSeparator();
  * Computed Properties für direkten Zugriff auf form-Properties
  */
 const isEditMode = computed(() => form.isEditMode.value);
-const originalData = computed(() => form.originalData || {});
 const initTimePicker = () => {
   const timeInput = document.querySelector('[data-testid="traveltime-picker-input"]');
   if (timeInput) {
@@ -317,12 +315,12 @@ const formatDistance = (dist) => {
 
     <!-- Detailed View (expanded) -->
     <div class="address-details" v-if="isExpanded && !isEditMode">
-      <!-- Nutze originalData für Anzeige (wird nach Save aktualisiert) -->
+      <!-- Nutze form.state für Anzeige (wird nach Save aktualisiert) -->
       <!-- Straße + Hausnummer (kombiniert) -->
       <div class="form-row-combined">
         <label class="form-label-combined">Straße, Nr.</label>
         <span class="detail-value">
-          {{ [(originalData.street || props.address?.street), (originalData.number || props.address?.number)].filter(Boolean).join(' ') || '—' }}
+          {{ [(form.state.street || props.address?.street), (form.state.number || props.address?.number)].filter(Boolean).join(' ') || '—' }}
         </span>
       </div>
 
@@ -330,29 +328,29 @@ const formatDistance = (dist) => {
       <div class="form-row-combined">
         <label class="form-label-combined">PLZ, Stadt</label>
         <span class="detail-value">
-          {{ [(originalData.postcode || props.address?.postcode), (originalData.city || props.address?.city)].filter(Boolean).join(' ') || '—' }}
+          {{ [(form.state.postcode || props.address?.postcode), (form.state.city || props.address?.city)].filter(Boolean).join(' ') || '—' }}
         </span>
       </div>
 
       <!-- Land -->
       <div class="form-row-combined form-row-country">
         <label class="form-label-combined">Land</label>
-        <span class="detail-value">{{ originalData.country || props.address?.country || '—' }}</span>
+        <span class="detail-value">{{ form.state.country || props.address?.country || '—' }}</span>
       </div>
 
       <!-- Anfahrtszeit + Entfernung + Hauptsitz (nur für Company/Job-Adressen) -->
       <div v-if="!props.userAddressMode" class="form-row-flex detail-view-flex">
         <div class="form-field-group">
           <label class="form-label-combined">Anfahrtszeit (HH:MM)</label>
-          <span class="detail-value">{{ formatTraveltime(originalData.traveltime || props.address?.traveltime) }}</span>
+          <span class="detail-value">{{ formatTraveltime(form.state.traveltime || props.address?.traveltime) }}</span>
         </div>
         <div class="form-field-group">
           <label class="form-label-combined">Entfernung (km)</label>
-          <span class="detail-value">{{ formatDistance(originalData.distance ?? props.address?.distance) || '—' }} km</span>
+          <span class="detail-value">{{ formatDistance(form.state.distance ?? props.address?.distance) || '—' }} km</span>
         </div>
         <div class="form-field-group">
           <label class="form-label-combined">Hauptsitz</label>
-          <span class="detail-value">{{ (originalData.headquarter !== undefined ? originalData.headquarter : props.address?.headquarter) ? '✔️ Ja' : '—' }}</span>
+          <span class="detail-value">{{ (form.state.headquarter !== undefined ? form.state.headquarter : props.address?.headquarter) ? '✔️ Ja' : '—' }}</span>
         </div>
       </div>
     </div>
