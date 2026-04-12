@@ -225,8 +225,8 @@ const initTimePicker = () => {
       time_24hr: true,
       enableSeconds: false,                // Keine Sekunden anzeigen
       defaultDate: defaultDate,
-      wrap: true,                          // Wrap input mit Icon-Button (flatpickr native)
-      clickOpens: true,                    // Picker öffnet sich beim Klick
+      clickOpens: false,                   // ✅ Nur Icon öffnet Picker, nicht Textfeld
+      appendTo: document.body,             // ✅ Icon wird von flatpickr generiert
       onChange: (selectedDates) => {
         if (selectedDates[0]) {
           const d = selectedDates[0];
@@ -479,15 +479,16 @@ const formatDistance = (dist) => {
           <!-- Anfahrtszeit -->
           <div class="form-field-group">
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
-            <input
-              id="traveltime"
-              v-model="form.state.traveltime"
-              type="text"
-              class="form-control"
-              placeholder="00:00"
-              data-testid="traveltime-picker-input"
-              data-input
-            />
+            <div class="time-picker-container">
+              <input
+                id="traveltime"
+                v-model="form.state.traveltime"
+                type="text"
+                class="form-control"
+                placeholder="00:00"
+                data-testid="traveltime-picker-input"
+              />
+            </div>
           </div>
 
           <!-- Distance -->
@@ -929,6 +930,19 @@ const formatDistance = (dist) => {
 }
 
 .input-group .form-control {
+  flex: 1;
+}
+
+/**
+ * Time Picker Container - Für flatpickr Icon-Generierung
+ */
+.time-picker-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.time-picker-container .form-control {
   flex: 1;
 }
 
