@@ -137,8 +137,8 @@ const emit = defineEmits([
   'load-timeline',          // Parent soll Timeline für Job laden
   'next-page',              // Pagination Next
   'prev-page',              // Pagination Prev
-  'edit-company',           // (optional, nicht genutzt)
-  'delete-company',         // (optional, nicht genutzt)
+  'edit-company',           // Company Edit Mode starten
+  'delete-company',         // Company löschen
   'create-job',             // (optional, nicht genutzt)
   'filter-by-job',          // (optional, nicht genutzt)
   'filter-by-company',      // (optional, nicht genutzt)
@@ -186,6 +186,15 @@ const handleCompanyCreate = (newCompany) => {
   // Also: Einfach cancel und Parent macht refresh
 
   handleCancelCreateCompany();
+};
+
+/**
+ * Handler: User klickt Edit-Button bei Company
+ * → Starte Edit Mode durch Store
+ */
+const handleCompanyEdit = (companyId) => {
+  store.state.editingCompanyId = companyId;
+  log.debug('✏️ START Edit Mode für Company:', companyId);
 };
 
 /**
@@ -520,6 +529,7 @@ watch(
         @load-timeline="emit('load-timeline', $event)"
         @next-page="emit('next-page', $event)"
         @prev-page="emit('prev-page', $event)"
+        @edit-company="handleCompanyEdit"
         @delete-company="handleCompanyDelete"
         @create-job="emit('create-job', $event)"
         @filter-by-job="emit('filter-by-job', $event)"
