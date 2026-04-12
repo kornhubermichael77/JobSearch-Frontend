@@ -79,6 +79,20 @@ const toggleCommunication = (commId) => {
   }
 };
 
+const handleStartCreate = () => {
+  creatingCommunicationMode.value = true;
+};
+
+const handleCancelCreate = () => {
+  creatingCommunicationMode.value = false;
+};
+
+const handleCommunicationCreated = (newCommunication) => {
+  creatingCommunicationMode.value = false;
+  emit('create', newCommunication);
+  log.debug('Neue Kommunikation erstellt:', newCommunication);
+};
+
 /**
  * Pagination Helpers
  */
@@ -113,6 +127,29 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
     <!-- Empty State -->
     <div v-else class="empty-state">
       <p class="text-muted">Keine Kommunikationen gefunden</p>
+    </div>
+
+    <!-- Create Communication Form (wenn aktiv) -->
+    <div v-if="creatingCommunicationMode" class="create-communication-container">
+      <TimelineItem
+        :communication="null"
+        :is-expanded="true"
+        :job-id="jobId"
+        :communication-statuses="communicationStatuses"
+        mode="create"
+        @update="handleCommunicationCreated"
+        @delete="handleCancelCreate"
+      />
+    </div>
+
+    <!-- Create Button (nur wenn nicht gerade eine erstellt wird) -->
+    <div v-else class="create-communication-button mt-2">
+      <button
+        class="btn btn-sm btn-info"
+        @click="handleStartCreate"
+      >
+        ➕ Neue Kommunikation erstellen
+      </button>
     </div>
 
     <!-- Pagination Controls -->
