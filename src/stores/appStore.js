@@ -147,16 +147,6 @@ const state = reactive({
   editingCompanyId: null,
   creatingJobForCompanyId: null,
   creatingAddressForCompanyId: null,
-  creatingAddressForJobId: null,
-
-  /**
-   * ============================================
-   * ADDRESS DROPDOWN
-   * ============================================
-   * 
-   * Für jeden Job: ist das "Adresse hinzufügen" Dropdown offen?
-   */
-  addressDropdownOpen: {},
 
   /**
    * ============================================
@@ -567,10 +557,11 @@ const actions = {
 
   /**
    * Toggle Address Dropdown für Job
+   * 
+   * DEPRECATED: Bootstrap verwaltet das Dropdown-State jetzt automatisch
    */
   toggleAddressDropdown(jobId) {
-    state.addressDropdownOpen[jobId] = !state.addressDropdownOpen[jobId];
-    log.debug(`🔽 Address Dropdown für Job ${jobId}: ${state.addressDropdownOpen[jobId] ? 'OFFEN' : 'GESCHLOSSEN'}`);
+    log.debug(`🔽 Address Dropdown für Job ${jobId}: managed by Bootstrap`);
   },
 
   /**
@@ -649,8 +640,6 @@ const actions = {
       editingCompanyId: null,
       creatingJobForCompanyId: null,
       creatingAddressForCompanyId: null,
-      creatingAddressForJobId: null,
-      addressDropdownOpen: {},
     });
     
     log.debug('✅ Store komplett zurückgesetzt');

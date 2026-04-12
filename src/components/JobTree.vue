@@ -132,17 +132,17 @@ const isTimelineShown = computed(() => {
 });
 
 /**
- * Wird gerade eine Adresse für diesen Job erstellt?
- */
-const isCreatingAddress = computed(() => {
-  return store.state.creatingAddressForJobId === props.job.id;
-});
-
-/**
  * Hat dieser Job überhaupt eine Adresse zum anzeigen?
  */
 const hasJobAddress = computed(() => {
   return !!(props.job.addressId || props.job.city || props.job.street || props.job.postcode);
+});
+
+/**
+ * Adressen der zugehörigen Firma für Dropdown
+ */
+const companyAddresses = computed(() => {
+  return props.company?.addresses || [];
 });
 
 /**
@@ -234,38 +234,21 @@ const handleCreateCommunication = () => {
 };
 
 /**
- * Handler: Adresse erstellen Button geklickt
- * → Setze create mode im Store
+ * Handler: Adresse aus Dropdown ausgewählt
+ * → Weise Adresse der Firma diesem Job zu
  */
-const handleStartCreateAddress = () => {
-  store.state.creatingAddressForJobId = props.job.id;
-};
-
-/**
- * Handler: Adresse erstellen abbrechen
- * → Beende create mode
- */
-const handleCancelCreateAddress = () => {
-  store.state.creatingAddressForJobId = null;
-};
-
-/**
- * Handler: Adresse wurde erfolgreich erstellt
- * → Update Job mit neuen Adressdaten und beende create mode
- */
-const handleAddressCreated = (newAddress) => {
-  // Übertrage neue Adressdaten auf den Job
+const handleSelectAddressFromDropdown = (address) => {
+  log.debug('✅ Adresse zum Job zugewiesen', { jobId: props.job.id, addressId: address.id });
   Object.assign(props.job, {
-    addressId: newAddress.id,
-    street: newAddress.street,
-    number: newAddress.number,
-    postcode: newAddress.postcode,
-    city: newAddress.city,
-    country: newAddress.country,
-    traveltime: newAddress.traveltime,
-    distance: newAddress.distance,
+    addressId: address.id,
+    street: address.street,
+    number: address.number,
+    postcode: address.postcode,
+    city: address.city,
+    country: address.country,
+    traveltime: address.traveltime || null,
+    distance: address.distance || null,
   });
-  handleCancelCreateAddress();
 };
 </script>
 
@@ -298,8 +281,8 @@ const handleAddressCreated = (newAddress) => {
          Nur angezeigt wenn Address-Toggle aktiv
          ============================================ -->
     <div v-if="isAddressShown" class="job-address-section">
-      <!-- Existierende Adresse vorhanden -->
-      <template v-if="hasJobAddress && !isCreatingAddress">
+      <!-- Existierende Adresse anzeigen -->
+      <template v-if="hasJobAddress">
         <AddressItem
           :address="{
             id: job.addressId,
@@ -319,42 +302,35 @@ const handleAddressCreated = (newAddress) => {
           @update="(address) => Object.assign(job, address)"
           @delete="() => {}"
         />
-
-        <!-- Button zum neue Adresse erstellen -->
-        <div class="create-address-button">
-          <button
-            class="btn btn-sm btn-info"
-            @click.stop="handleStartCreateAddress"
-          >
-            + Neue Adresse für {{ job.title || `Job ${job.id}` }}
-          </button>
-        </div>
       </template>
 
-      <!-- Keine Adresse vorhanden und nicht gerade eine erstellt -->
-      <template v-else-if="!hasJobAddress && !isCreatingAddress">
-        <div class="create-address-button">
+      <!-- Dropdown zum Adresse der Firma zuordnen -->
+      <div class="assign-address-dropdown">
+        <div class="dropdown">
           <button
-            class="btn btn-sm btn-info"
-            @click.stop="handleStartCreateAddress"
+            class="btn btn-sm btn-info dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
           >
-            + Neue Adresse für {{ job.title || `Job ${job.id}` }}
+            {{ hasJobAddress ? '🔄 Adresse ändern' : '➕ Adresse aus Firma zuordnen' }}
           </button>
+          <ul class="dropdown-menu">
+            <li v-for="address in companyAddresses" :key="address.id">
+              <button
+                type="button"
+                class="dropdown-item"
+                @click.stop="handleSelectAddressFromDropdown(address)"
+              >
+                {{ address.street }} {{ address.number }}, {{ address.postcode }} {{ address.city }}
+              </button>
+            </li>
+            <li v-if="companyAddresses.length === 0">
+              <span class="dropdown-item-text">Keine Adressen in der Firma</span>
+            </li>
+          </ul>
         </div>
-      </template>
-
-      <!-- Form zum neue Adresse erstellen (wenn aktiv) -->
-      <AddressItem
-        v-if="isCreatingAddress"
-        :key="`create-job-${job.id}`"
-        :address="null"
-        :parent-type="'job'"
-        :parent-id="job.id"
-        :is-expanded="true"
-        :mode="'create'"
-        @update="handleAddressCreated"
-        @delete="handleCancelCreateAddress"
-      />
+      </div>
     </div>
 
     <!-- ============================================
@@ -410,6 +386,25 @@ const handleAddressCreated = (newAddress) => {
   border-left: 2px solid #e0e0e0;
   padding-left: 12px;
   background-color: #fafafa;
+}
+
+.assign-address-dropdown {
+  /* Dropdown für Adresszuweisung */
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.assign-address-dropdown .dropdown-menu {
+  /* Dropdown-Menü Styling */
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.assign-address-dropdown .dropdown-item {
+  /* Dropdown Items */
+  font-size: 0.9rem;
+  padding: 0.5rem 1rem;
+  white-space: normal;
 }
 
 .timeline-section {
