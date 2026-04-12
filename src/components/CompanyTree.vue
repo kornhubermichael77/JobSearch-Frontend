@@ -213,10 +213,22 @@ const handleToggleCompany = () => {
 
 /**
  * Handler: CompanyItem emittiert edit-request event
- * → Leite an Parent weiter
+ * → Starte Edit Mode durch HierarchicalDataTree
  */
 const handleEditCompany = () => {
   emit('edit-company', props.company.id);
+};
+
+/**
+ * Handler: CompanyItem emittiert update event (nach erfolgreichem Save)
+ * → Beende Edit Mode durch Store
+ */
+const handleCompanyUpdated = (updatedCompany) => {
+  // Update company data
+  Object.assign(props.company, updatedCompany);
+  // Beende Edit Mode
+  store.state.editingCompanyId = null;
+  log.debug('✏️ Edit Mode beendet nach Company Update:', props.company.id);
 };
 
 /**
@@ -369,7 +381,7 @@ const handleReset = () => {
       v-if="store.state.editingCompanyId === company.id"
       :company="company"
       :mode="'edit'"
-      @update="handleEditCompany"
+      @update="handleCompanyUpdated"
       @delete="handleDeleteCompany"
       @cancel="store.state.editingCompanyId = null"
     />
