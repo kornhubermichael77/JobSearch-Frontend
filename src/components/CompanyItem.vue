@@ -427,6 +427,13 @@ const isEditMode = computed(() => form.isEditMode.value);
 }
 
 /**
+ * Expanded: Align items to top
+ */
+.company-header.expanded {
+  align-items: flex-start;
+}
+
+/**
  * LEFT: Toggle + Actions (vertikal angeordnet)
  */
 .company-header-left {
