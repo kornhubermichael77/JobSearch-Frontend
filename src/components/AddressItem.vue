@@ -111,7 +111,8 @@ const form = useForm({
       // Update form.state mit den neuesten Daten vom Server (für View-Mode Anzeige)
       if (response.data) {
         addressFields.forEach(field => {
-          form.state[field] = response.data[field] ?? form.state[field];
+          // Nutze Object.assign um sicherzustellen, dass auch null Werte aktualisiert werden
+          form.state[field] = response.data[field] ?? '';
         });
         log.debug('Address updated in form:', form.state);
       }

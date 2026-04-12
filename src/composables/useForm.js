@@ -99,9 +99,10 @@ export const useForm = (options = {}) => {
       });
       originalData.value = {};
     } else if (data) {
-      // EDIT: Initialize from data
+      // EDIT/VIEW: Initialize from data - preserviere null/undefined Werte!
       fields.forEach(field => {
-        state[field] = data[field] || '';
+        // Nutze nullish coalescing (??) statt OR (||) um null/undefined Werte zu bewahren
+        state[field] = data[field] ?? '';
       });
       originalData.value = { ...state };
     }
