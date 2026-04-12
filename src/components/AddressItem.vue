@@ -160,6 +160,30 @@ const initTimePicker = () => {
     if (travelTimePickerInstance.value) {
       travelTimePickerInstance.value.destroy();
     }
+
+    // Extract time from various formats: "HH:MM", "1970-01-01T01:30:00", "01:30:00"
+    let timeValue = form.state.traveltime;
+    let timeForDefault = null;
+
+    if (timeValue) {
+      // Format: "1970-01-01T01:30:00" oder "01:30:00" → Extract "HH:MM"
+      if (timeValue.includes('T')) {
+        timeForDefault = timeValue.split('T')[1]?.substring(0, 5); // HH:MM
+      } else if (timeValue.includes(':')) {
+        timeForDefault = timeValue.substring(0, 5); // HH:MM
+      }
+    }
+
+    // Build defaultDate: Zeit ohne Sekunden verwenden
+    let defaultDate;
+    if (timeForDefault) {
+      const [hours, minutes] = timeForDefault.split(':');
+      defaultDate = new Date(1970, 0, 1, parseInt(hours), parseInt(minutes), 0);
+    } else {
+      // Keine Zeit vorhanden: Aktuelle Zeit verwenden, aber auf Minuten runden (keine Sekunden)
+      const now = new Date();
+      defaultDate = new Date(1970, 0, 1, now.getHours(), now.getMinutes(), 0);
+    }
     
     travelTimePickerInstance.value = flatpickr(timeInput, {
       mode: 'single',
@@ -168,7 +192,7 @@ const initTimePicker = () => {
       dateFormat: 'H:i',                   // HH:MM format (KEINE Sekunden)
       time_24hr: true,
       enableSeconds: false,                // Keine Sekunden anzeigen
-      defaultDate: form.state.traveltime ? new Date(`1970-01-01T${form.state.traveltime}:00`) : new Date(),
+      defaultDate: defaultDate,
       clickOpens: false,                   // Nur Icon öffnet Picker
       appendTo: document.body,
       onChange: (selectedDates) => {
