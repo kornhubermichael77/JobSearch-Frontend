@@ -173,10 +173,11 @@ const initTimePicker = () => {
 };
 
 /**
- * Formatiere Adresse zur Anzeige (nutze originalData nach Save)
+ * Formatiere Adresse zur Anzeige
  */
 const formatAddress = () => {
-  const addr = Object.keys(originalData.value).length > 0 ? originalData.value : props.address;
+  // Nutze form.state wenn im Edit-Mode, sonst props.address
+  const addr = form.isEditMode.value && Object.keys(form.state).length > 0 ? form.state : props.address;
   if (!addr) return '';
   const parts = [addr.street];
   if (addr.number) parts.push(addr.number);

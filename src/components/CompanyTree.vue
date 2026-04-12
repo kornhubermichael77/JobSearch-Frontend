@@ -176,6 +176,20 @@ const companiesJobs = computed(() => {
 });
 
 /**
+ * Job Count für Badge
+ * Nutze props.company.jobCount vom Backend (initial vorhanden)
+ * Fallback zu companiesJobs.length wenn nicht vorhanden
+ */
+const jobCountForDisplay = computed(() => {
+  // Bevorzuge Backend-Wert (vorhanden schon beim initialen GET)
+  if (props.company?.jobCount !== undefined && props.company?.jobCount !== null) {
+    return props.company.jobCount;
+  }
+  // Fallback: Anzahl der aktuell geladenen Jobs
+  return companiesJobs.value.length;
+});
+
+/**
  * =====================================
  * Methoden: Event Handler
  * =====================================
@@ -366,7 +380,7 @@ const handleReset = () => {
       :company="company"
       :mode="'view'"
       :is-expanded="isCompanyExpanded"
-      :job-count="companiesJobs.length"
+      :job-count="jobCountForDisplay"
       :are-addresses-expanded="areAddressesShown"
       :are-jobs-expanded="areJobsShown"
       @toggle="handleToggleCompany"
