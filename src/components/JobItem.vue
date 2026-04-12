@@ -52,9 +52,9 @@ const form = useForm({
   validate: (data) => {
     // Validierung: status ist erforderlich
     if (!data.status || !data.status.trim()) {
-      return 'Status ist erforderlich';
+      return { isValid: false, errors: ['Status ist erforderlich'] };
     }
-    return null;
+    return { isValid: true, errors: null };
   },
   onSave: async (formData, currentMode) => {
     // Baue Payload (nur nicht-leere Felder oder sinnvolle Defaults)

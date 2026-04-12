@@ -63,9 +63,9 @@ const form = useForm({
     // Keine erforderlichen Felder
     // Aber für Company/Job-Adressen: Distance sollte zwischen 0-999.99 sein
     if (!props.userAddressMode && data.distance != null && (data.distance < 0 || data.distance > 999.99)) {
-      return 'Distance muss zwischen 0 und 999.99 liegen';
+      return { isValid: false, errors: ['Distance muss zwischen 0 und 999.99 liegen'] };
     }
-    return null;
+    return { isValid: true, errors: null };
   },
   onSave: async (formData, currentMode) => {
     try {
