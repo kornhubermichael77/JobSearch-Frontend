@@ -176,15 +176,18 @@ const handleCancelCreateCompany = () => {
 /**
  * Handler: Company wurde erstellt (POST /api/companies)
  * → Neue Company wurde vom Backend zurückgegeben
- * → TODO: ADD zu props.companies oder refresh
+ * → Hinzufügen zu props.companies BEVOR Form geschlossen wird
  */
 const handleCompanyCreate = (newCompany) => {
   log.debug('✅ Company erstellt (neuer POST):', newCompany);
 
-  // Optional: Zu props.companies hinzufügen
-  // Aber: props.companies wird vom Parent (DashboardView) refreshed
-  // Also: Einfach cancel und Parent macht refresh
+  // Neue Company zur Liste hinzufügen (bevor Form geschlossen wird)
+  if (props.companies && Array.isArray(props.companies)) {
+    props.companies.push(newCompany);
+    log.debug('✅ Company zu Liste hinzugefügt:', props.companies.length, 'Companies');
+  }
 
+  // Form schließen
   handleCancelCreateCompany();
 };
 
