@@ -27,6 +27,7 @@ import JobItem from './JobItem.vue';
 import AddressItem from './AddressItem.vue';
 import JobTimeline from './JobTimeline.vue';
 import { useAppStore } from '@/stores';
+import { jobApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 
@@ -240,20 +241,31 @@ const handleCreateCommunication = () => {
 
 /**
  * Handler: Adresse aus Dropdown ausgewählt
- * → Weise Adresse der Firma diesem Job zu
+ * → Weise Adresse der Firma diesem Job zu und persiste zu DB
  */
-const handleSelectAddressFromDropdown = (address) => {
-  log.debug('✅ Adresse zum Job zugewiesen', { jobId: props.job.id, addressId: address.id });
-  Object.assign(props.job, {
-    addressId: address.id,
-    street: address.street,
-    number: address.number,
-    postcode: address.postcode,
-    city: address.city,
-    country: address.country,
-    traveltime: address.traveltime || null,
-    distance: address.distance || null,
-  });
+const handleSelectAddressFromDropdown = async (address) => {
+  try {
+    log.debug('✅ Adresse zum Job wird zugewiesen', { jobId: props.job.id, addressId: address.id });
+    
+    // 1. API-Request: Speichere Adressänderung in DB
+    await jobApi.updateAddress(props.job.id, address.id);
+    
+    // 2. Update lokales Job-Objekt mit neuen Adressdaten
+    Object.assign(props.job, {
+      addressId: address.id,
+      street: address.street,
+      number: address.number,
+      postcode: address.postcode,
+      city: address.city,
+      country: address.country,
+      traveltime: address.traveltime || null,
+      distance: address.distance || null,
+    });
+    
+    log.debug('✅ Adresse erfolgreich zum Job zugewiesen und in DB gespeichert', { jobId: props.job.id, addressId: address.id });
+  } catch (err) {
+    log.error('❌ Fehler beim Zuweisen der Adresse:', err);
+  }
 };
 </script>
 
