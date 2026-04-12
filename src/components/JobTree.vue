@@ -320,15 +320,15 @@ const handleSelectAddressFromDropdown = (address) => {
           >
             {{ hasJobAddress ? '🔄 Adresse ändern' : '➕ Adresse aus Firma zuordnen' }}
           </button>
-          <ul class="dropdown-menu" :class="{ show: showAddressDropdown }">
+          <ul class="dropdown-menu" :class="{ show: showAddressDropdown }" @click.stop="showAddressDropdown = false">
             <li v-for="address in companyAddresses" :key="address.id">
-              <button
-                type="button"
+              <a
+                href="#"
                 class="dropdown-item"
-                @click.stop="() => { handleSelectAddressFromDropdown(address); showAddressDropdown = false; }"
+                @click.prevent="handleSelectAddressFromDropdown(address)"
               >
                 {{ address.street }} {{ address.number }}, {{ address.postcode }} {{ address.city }}
-              </button>
+              </a>
             </li>
             <li v-if="companyAddresses.length === 0">
               <span class="dropdown-item-text">Keine Adressen in der Firma</span>
@@ -397,11 +397,16 @@ const handleSelectAddressFromDropdown = (address) => {
   /* Dropdown für Adresszuweisung */
   margin-top: 8px;
   margin-bottom: 8px;
-  position: relative;
 }
 
 .assign-address-dropdown .dropdown {
   position: relative;
+  width: 100%;
+}
+
+.assign-address-dropdown .dropdown-toggle {
+  font-size: 0.875rem;
+  padding: 0.375rem 0.75rem;
 }
 
 .assign-address-dropdown .dropdown-menu {
@@ -413,6 +418,12 @@ const handleSelectAddressFromDropdown = (address) => {
   left: 0;
   z-index: 1000;
   display: none;
+  width: 100%;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  background-color: white;
+  min-width: auto;
 }
 
 .assign-address-dropdown .dropdown-menu.show {
@@ -422,8 +433,9 @@ const handleSelectAddressFromDropdown = (address) => {
 .assign-address-dropdown .dropdown-item {
   /* Dropdown Items */
   font-size: 0.9rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   white-space: normal;
+  word-wrap: break-word;
 }
 
 .timeline-section {
