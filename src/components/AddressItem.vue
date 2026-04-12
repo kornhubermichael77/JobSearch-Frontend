@@ -145,12 +145,22 @@ watch(
 watch(
   () => props.address,
   (newAddress) => {
-    if (newAddress) {
+    if (newAddress && props.address) {
       // Aktualisiere form.state mit neuen Props - immer, egal ob im editMode oder nicht
       // Dies ist wichtig wenn Komponente neu gemountet wird nach Ausblenden
-      log.debug('Props.address changed, syncing form.state:', newAddress);
+      log.debug('Props.address changed, syncing form.state from:', newAddress);
+      
+      // Nutze Object.assign um alle Felder zu aktualisieren
+      const updatedState = {};
       addressFields.forEach(field => {
-        form.state[field] = newAddress[field] !== undefined ? newAddress[field] : form.state[field];
+        updatedState[field] = newAddress[field] ?? form.state[field] ?? '';
+      });
+      Object.assign(form.state, updatedState);
+      
+      log.debug('Form state after sync:', { 
+        traveltime: form.state.traveltime,
+        distance: form.state.distance,
+        headquarter: form.state.headquarter
       });
     }
   },
