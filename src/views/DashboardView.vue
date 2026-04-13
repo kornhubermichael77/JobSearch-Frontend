@@ -15,7 +15,7 @@
  * 3. User klickt Job: Timeline laden (lazy loading)
  */
 
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth.js';
 import { useData } from '@/composables/useData.js';
@@ -32,6 +32,15 @@ const { user, logout } = useAuth();
  * ============================================
  */
 const showFilters = ref(true); // Toggle Filter-Panel Sichtbarkeit
+
+// Messung der Header-Höhe für sticky filter-section
+const headerRef = ref(null);
+let headerResizeObserver = null;
+
+const updateHeaderHeight = () => {
+  const h = headerRef.value?.offsetHeight || 0;
+  document.documentElement.style.setProperty('--header-height', h + 'px');
+};
 
 const {
   companies,
@@ -72,6 +81,13 @@ const {
  */
 
 onMounted(async () => {
+  // Header-Höhe messen und bei Resize aktualisieren
+  updateHeaderHeight();
+  if (window.ResizeObserver && headerRef.value) {
+    headerResizeObserver = new ResizeObserver(updateHeaderHeight);
+    headerResizeObserver.observe(headerRef.value);
+  }
+
   // Lade Enums (Job-Status, Communication-Status)
   await loadEnums();
 
@@ -146,10 +162,14 @@ const handleLoadTimeline = async (jobId) => {
  * ============================================
  */
 
-const handleLogout = () => {
-  logout();
+const handleLogout = async () => {
+  await logout();
   router.push('/login');
 };
+
+onUnmounted(() => {
+  headerResizeObserver?.disconnect();
+});
 </script>
 
 <template>
@@ -157,7 +177,7 @@ const handleLogout = () => {
     <!-- ============================================ -->
     <!-- HEADER (Sticky) -->
     <!-- ============================================ -->
-    <header class="dashboard-header sticky-top">
+    <header ref="headerRef" class="dashboard-header sticky-top">
       <div class="container-fluid">
         <div class="header-content d-flex justify-content-between align-items-center">
           <div class="d-flex align-items-center gap-2">
@@ -205,7 +225,7 @@ const handleLogout = () => {
     <!-- MAIN CONTENT (Scrollbar) -->
     <!-- ============================================ -->
     <main class="dashboard-content">
-      <div class="container-fluid">
+      <div class="max-content-container">
         <!-- Error Alert -->
         <div v-if="error" class="alert alert-danger alert-dismissible fade show" role="alert">
           <strong>⚠️ Error:</strong> {{ error }}
@@ -257,6 +277,7 @@ const handleLogout = () => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 /**
@@ -287,6 +308,7 @@ const handleLogout = () => {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   z-index: 99;
   padding: 1rem 0;
+  top: var(--header-height, 0px);
 }
 
 .filter-section .container-fluid {
@@ -295,28 +317,66 @@ const handleLogout = () => {
 
 /**
  * Main Content (scrollbar)
+ * 🔒 Max-Width kontrolliert die maximale Breite
+ * Alle Children sind 100% width und respektieren diese max-width
  */
 .dashboard-content {
+  width: 100%;          /* 🔒 CRITICAL: Full width so margin-auto centering works */
   flex: 1;
-  overflow-y: auto;
   padding: 2rem 1rem;
   background: #f8f9fa;
+  max-width: 1600px;    /* 🔒 Maximum content width */
+  margin-left: auto;    /* 🔒 Center horizontally */
+  margin-right: auto;   /* 🔒 Center horizontally */
 }
 
-html {
-  scrollbar-gutter: stable;
-}
-
-.dashboard-content .container-fluid {
+.dashboard-content .max-content-container {
   width: 100%;
-  max-width: 1600px !important;
-  margin-left: auto;
-  margin-right: auto;
+  /* Respektiert max-width des parent .dashboard-content */
 }
 
 /**
- * Responsive
+ * === RESPONSIVE BREAKPOINTS ===
+ * 320px: Mobile Small
+ * 480px: Mobile Large
+ * 768px: Tablet Portrait
+ * 1024px: Tablet Landscape
+ * 1366px: Laptop
+ * 1920px: Desktop (default)
  */
+
+/* 🔴 320px: Ultra-kleine Mobile */
+@media (max-width: 320px) {
+  .dashboard-header {
+    padding: 0.5rem 0;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1rem;
+    margin: 0;
+  }
+
+  .dashboard-content {
+    padding: 0.5rem;
+  }
+}
+
+/* 🟠 480px: Standard Mobile */
+@media (max-width: 480px) {
+  .dashboard-header {
+    padding: 0.75rem 0;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1.1rem;
+  }
+
+  .dashboard-content {
+    padding: 0.75rem;
+  }
+}
+
+/* 🟡 768px: Tablet Portrait */
 @media (max-width: 768px) {
   .dashboard-header {
     padding: 0.15rem 0;
@@ -329,6 +389,36 @@ html {
 
   .dashboard-content {
     padding: 1rem 0;
+  }
+}
+
+/* 🟢 1024px-1365px: Tablet Landscape */
+@media (min-width: 769px) and (max-width: 1365px) {
+  .dashboard-header {
+    padding: 0.5rem 0;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .dashboard-content {
+    padding: 1.5rem 0.75rem;
+  }
+}
+
+/* 🔵 1366px+: Laptop & Desktop */
+@media (min-width: 1366px) {
+  .dashboard-header {
+    padding: 0.75rem 0;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1.4rem;
+  }
+
+  .dashboard-content {
+    padding: 2rem 1rem;
   }
 }
 </style>

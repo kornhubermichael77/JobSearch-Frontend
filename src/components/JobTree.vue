@@ -72,6 +72,7 @@ const props = defineProps({
    * Enums und Config
    */
   communicationStatuses: PropValidators.arrayOfStrings,
+  jobStatuses: PropValidators.arrayOfStrings,
   communicationTypes: PropValidators.arrayOfStrings,
   availablePeople: PropValidators.arrayOfStrings,
 });
@@ -108,6 +109,7 @@ const store = useAppStore();
  * Local State für Address Dropdown
  */
 const showAddressDropdown = ref(false);
+const isAddressExpanded = ref(false);
 
 /**
  * =====================================
@@ -182,6 +184,21 @@ const handleUpdateJob = (updatedJob) => {
   log.debug('✏️ Job aktualisiert', { jobId: props.job.id, job: updatedJob });
   // Update job properties von parent
   Object.assign(props.job, updatedJob);
+};
+
+/**
+ * Handler: Kommunikation in der Timeline wurde gespeichert
+ * → Aktualisiere das passende Item in timelinesMap direkt (reaktive Mutation)
+ */
+const handleCommunicationUpdate = (updatedCommunication) => {
+  const timeline = props.timelinesMap?.[props.job.id];
+  if (timeline?.content) {
+    const idx = timeline.content.findIndex(c => c.id === updatedCommunication.id);
+    if (idx !== -1) {
+      Object.assign(timeline.content[idx], updatedCommunication);
+      log.debug('✏️ Kommunikation aktualisiert', { id: updatedCommunication.id });
+    }
+  }
 };
 
 /**
@@ -267,6 +284,30 @@ const handleSelectAddressFromDropdown = async (address) => {
     log.error('❌ Fehler beim Zuweisen der Adresse:', err);
   }
 };
+
+/**
+ * Handler: Adresse auf "Adresse unbekannt" setzen (addressId = null)
+ */
+const handleRemoveAddress = async () => {
+  try {
+    log.debug('❌ Adresse wird entfernt', { jobId: props.job.id });
+    await jobApi.updateAddress(props.job.id, null);
+    Object.assign(props.job, {
+      addressId: null,
+      street: null,
+      number: null,
+      postcode: null,
+      city: null,
+      country: null,
+      traveltime: null,
+      distance: null,
+    });
+    isAddressExpanded.value = false;
+    log.debug('✅ Adresse erfolgreich entfernt', { jobId: props.job.id });
+  } catch (err) {
+    log.error('❌ Fehler beim Entfernen der Adresse:', err);
+  }
+};
 </script>
 
 <template>
@@ -281,7 +322,7 @@ const handleSelectAddressFromDropdown = async (address) => {
       :company-id="company.id"
       :is-expanded="isJobExpanded"
       :mode="'view'"
-      :job-statuses="[]"
+      :job-statuses="jobStatuses"
       :has-address="hasJobAddress"
       :communications-count="job.communicationCount || 0"
       :are-addresses-expanded="isAddressShown"
@@ -314,9 +355,9 @@ const handleSelectAddressFromDropdown = async (address) => {
           }"
           :parent-type="'job'"
           :parent-id="job.id"
-          :is-expanded="false"
+          :is-expanded="isAddressExpanded"
           :mode="'view'"
-          @toggle="() => {}"
+          @toggle="isAddressExpanded = !isAddressExpanded"
           @update="(address) => Object.assign(job, address)"
           @delete="() => {}"
         />
@@ -346,6 +387,12 @@ const handleSelectAddressFromDropdown = async (address) => {
             <li v-if="companyAddresses.length === 0">
               <span class="dropdown-item-text">Keine Adressen in der Firma</span>
             </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <a href="#" class="dropdown-item text-muted" @click.prevent="handleRemoveAddress">
+                ❓ Adresse unbekannt
+              </a>
+            </li>
           </ul>
         </div>
       </div>
@@ -369,7 +416,7 @@ const handleSelectAddressFromDropdown = async (address) => {
         :communication-types="communicationTypes"
         :available-people="availablePeople"
         @load-page="(page) => emit('load-page', { jobId: job.id, page })"
-        @update="() => {}"
+        @update="handleCommunicationUpdate"
         @delete="() => {}"
       />
     </div>
@@ -391,6 +438,8 @@ const handleSelectAddressFromDropdown = async (address) => {
 
 .job-tree {
   /* Root container für einen Job */
+  width: 100%;            /* 🔒 CRITICAL: Prevent children from expanding container */
+  min-width: 0;           /* 🔒 CRITICAL: Allow shrinking children below natural size */
 }
 
 .job-address-section {
@@ -399,11 +448,13 @@ const handleSelectAddressFromDropdown = async (address) => {
    * Nur die Adresse wird hier angezeigt,
    * nicht in komplettem "expanded" Mode
    */
-  margin-left: 20px;
-  padding: 8px 0;
+  margin-left: 1rem;      /* 🔒 20px → 1rem */
+  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #e0e0e0;
-  padding-left: 12px;
+  padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
   background-color: #fafafa;
+  min-width: 0;
+  overflow: visible;      /* Dropdown muss über nachfolgende Elemente ragen können */
 }
 
 .assign-address-dropdown {
@@ -457,9 +508,11 @@ const handleSelectAddressFromDropdown = async (address) => {
    * Die JobTimeline Komponente wird hier renderiert
    * Sie managed selbst ihre Filterung und Pagination
    */
-  margin-left: 20px;
-  padding: 8px 0;
+  margin-left: 1rem;      /* 🔒 20px → 1rem */
+  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #e0e0e0;
-  padding-left: 12px;
+  padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
+  min-width: 0;
+  overflow: hidden;
 }
 </style>

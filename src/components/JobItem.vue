@@ -73,10 +73,12 @@ const safeStartEdit = () => {
 const jobFields = ['found', 'source', 'url', 'text', 'status', 'mail', 'mailPerson', 'tel', 'telPerson', 'teilzeit', 'gleitzeit', 'homeoffice', 'features'];
 
 // Initialize useForm composable
+const formRef = ref(null);
 const form = useForm({
   initialMode: props.mode,
   initialData: props.job,
   fields: jobFields,
+  scrollRef: formRef,
   validate: (data) => {
     // Validierung: status ist erforderlich
     if (!data.status || !data.status.trim()) {
@@ -91,7 +93,7 @@ const form = useForm({
       found: formData.found ? `${formData.found}T00:00:00` : null,
       source: formData.source?.trim() || null,
       url: formData.url?.trim() || null,
-      text: formData.text?.trim() || null,
+      text: formData.text ? formData.text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim() : null,
       status: formData.status, // ERFORDERLICH
       mail: formData.mail?.trim() || null,
       mailPerson: formData.mailPerson?.trim() || null,
@@ -100,7 +102,7 @@ const form = useForm({
       teilzeit: formData.teilzeit?.trim() || null,
       gleitzeit: formData.gleitzeit?.trim() || null,
       homeoffice: formData.homeoffice?.trim() || null,
-      features: formData.features?.trim() || null,
+      features: formData.features ? formData.features.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim() : null,
     };
 
     // Bei CREATE-Mode: füge companyId hinzu
@@ -151,6 +153,18 @@ const form = useForm({
 // Computed: isEditMode from form (FIXED: Was eine Funktion, sollte computed sein)
 const isEditMode = computed(() => form.isEditMode.value);
 
+// Normalisiere "found" auf YYYY-MM-DD sobald Edit-Mode aktiv wird
+// Backend liefert z.B. "2024-01-15T00:00:00" – type="date" braucht YYYY-MM-DD
+watch(isEditMode, (active) => {
+  if (active && form.state.found) {
+    const d = new Date(String(form.state.found).replace(' ', 'T'));
+    if (!isNaN(d.getTime())) {
+      const pad = n => String(n).padStart(2, '0');
+      form.state.found = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+  }
+});
+
 /**
  * Formatiere Job-Summary für collapsed view
  */
@@ -186,24 +200,15 @@ const formatJobSummary = () => {
 
 /**
  * Job Status Enum Values (von Parent über jobStatuses API)
- * Wenn nicht verfügbar, nutze Fallback-Werte
+ * Computed statt watch: immer reaktiv, kein Timing-Problem
  */
-const statusOptions = ref([]);
-
-// Beobachte jobStatuses und aktualisiere statusOptions
-watch(
-  () => props.jobStatuses,
-  (newStatuses) => {
-    if (newStatuses && newStatuses.length > 0) {
-      // Extrahiere Status-IDs aus jobStatuses Array
-      statusOptions.value = newStatuses.map(s => s.id || s);
-    } else {
-      // Fallback: Hardcodierte Standard-Status
-      statusOptions.value = ['OFFEN', 'BEWORBEN', 'INFORMATION_ERHALTEN', 'ZUSAGE', 'ABSAGE'];
-    }
-  },
-  { immediate: true }
-);
+const statusOptions = computed(() => {
+  if (props.jobStatuses && props.jobStatuses.length > 0) {
+    return props.jobStatuses.map(s => s.id || s);
+  }
+  // Fallback: Hardcodierte Standard-Status
+  return ['OFFEN', 'BEWORBEN', 'INFORMATION_ERHALTEN', 'ZUSAGE', 'ABSAGE'];
+});
 
 /**
  * Berechne CSS-Klasse für Status-Badge basierend auf Status
@@ -224,7 +229,7 @@ const getStatusClass = (status) => {
 </script>
 
 <template>
-  <div class="job-item" :class="`job-item--${mode}`">
+  <div ref="formRef" class="job-item" :class="`job-item--${mode}`">
     <!-- Collapsed Header -->
     <div class="job-header" :class="{ 'edit-mode': isEditMode }">
       <!-- View Mode Header -->
@@ -298,15 +303,6 @@ const getStatusClass = (status) => {
           >
             ↶ Verwerfen
           </button>
-          <button
-            v-if="props.job"
-            class="btn btn-danger btn-sm"
-            @click="form.requestDelete()"
-            :disabled="form.isSaving.value"
-            title="Job löschen"
-          >
-            🗑️ Löschen
-          </button>
         </div>
       </div>
 
@@ -361,7 +357,7 @@ const getStatusClass = (status) => {
         <fieldset v-if="props.job.text" class="details-fieldset">
           <legend>📝 Beschreibung</legend>
           <div class="fieldset-content">
-            <p style="margin: 0; color: #212529; line-height: 1.5;">{{ props.job.text }}</p>
+            <p style="margin: 0; color: #212529; line-height: 1.5; white-space: pre-wrap;">{{ props.job.text }}</p>
           </div>
         </fieldset>
 
@@ -369,7 +365,7 @@ const getStatusClass = (status) => {
         <fieldset v-if="props.job.features" class="details-fieldset">
           <legend>⭐ Features</legend>
           <div class="fieldset-content">
-            <p style="margin: 0; color: #212529; line-height: 1.5;">{{ props.job.features }}</p>
+            <p style="margin: 0; color: #212529; line-height: 1.5; white-space: pre-wrap;">{{ props.job.features }}</p>
           </div>
         </fieldset>
       </div>
@@ -484,7 +480,7 @@ const getStatusClass = (status) => {
           <textarea
             id="text"
             v-model="form.state.text"
-            class="form-control"
+            class="job-textarea"
             rows="4"
             placeholder="Jobausschreibung, Anforderungen, etc."
           ></textarea>
@@ -496,7 +492,7 @@ const getStatusClass = (status) => {
           <textarea
             id="features"
             v-model="form.state.features"
-            class="form-control"
+            class="job-textarea"
             rows="3"
             placeholder="Besondere Anforderungen oder Features"
           ></textarea>
@@ -685,6 +681,9 @@ const getStatusClass = (status) => {
   padding: 0.75rem 1rem;
   user-select: none;
   border-bottom: 1px solid #dee2e6;
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .job-header.edit-mode {
@@ -838,6 +837,9 @@ const getStatusClass = (status) => {
   padding: 1.5rem;
   background-color: #fff;
   border-top: 1px solid #dee2e6;
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 /**
@@ -1070,7 +1072,38 @@ const getStatusClass = (status) => {
 }
 
 /* Responsive Grid: 2 Spalten bei breiterem Viewport */
-@media (min-width: 768px) {
+/* 🔴 320px: Mobile Small - 1 Spalte */
+@media (max-width: 320px) {
+  .form-container {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}
+
+/* 🟠 480px: Mobile Large - 1 Spalte */
+@media (max-width: 480px) {
+  .form-container {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+/* 🟡 768px: Tablet - 1 Spalte */
+@media (max-width: 768px) {
+  .form-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 🟢 1024px-1365px: Tablet Landscape - 2 Spalten */
+@media (min-width: 769px) and (max-width: 1365px) {
+  .form-container {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* 🔵 1366px+: Laptop & Desktop - 2 Spalten */
+@media (min-width: 1366px) {
   .form-container {
     grid-template-columns: 1fr 1fr;
   }
@@ -1085,8 +1118,8 @@ const getStatusClass = (status) => {
   gap: 0.25rem;
 }
 
-/* Bei breiterem Viewport: Label und Input nebeneinander */
-@media (min-width: 768px) {
+/* 🟢 1024px+: Label und Input nebeneinander */
+@media (min-width: 1024px) {
   .form-row {
     flex-direction: row;
     align-items: center;
@@ -1094,7 +1127,7 @@ const getStatusClass = (status) => {
   }
 
   .form-row .form-label {
-    flex: 0 0 120px;
+    flex: 0 0 25px;
     margin-bottom: 0;
   }
 
@@ -1114,7 +1147,8 @@ const getStatusClass = (status) => {
   gap: 0.25rem;
 }
 
-@media (min-width: 768px) {
+/* 🟢 1024px+: Fullwidth spans 2 columns */
+@media (min-width: 1024px) {
   .form-row--fullwidth {
     grid-column: 1 / -1;
     flex-direction: column;
@@ -1149,9 +1183,31 @@ const getStatusClass = (status) => {
 }
 
 textarea.form-control {
-  resize: vertical;
+  resize: vertical !important;
   min-height: 80px;
   font-family: monospace;
+}
+
+.job-textarea {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #212529;
+  background-color: #fff;
+  border: 1px solid #ced4da;
+  border-radius: 0.375rem;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.job-textarea:focus {
+  outline: none;
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
 }
 
 .form-section {

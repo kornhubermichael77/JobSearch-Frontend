@@ -9,7 +9,7 @@
  * - Delete mit Bestätigung
  */
 
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { companyApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
@@ -44,10 +44,12 @@ const emit = defineEmits(['update', 'delete', 'cancel', 'toggle', 'edit-request'
 
 const companyFields = ['name', 'summary', 'url', 'urlJobs', 'mail', 'mailPerson', 'tel', 'telPerson'];
 
+const formRef = ref(null);
 const form = useForm({
   initialMode: props.mode,
   initialData: props.company,
   fields: companyFields,
+  scrollRef: formRef,
   
   // Validation callback
   validate: (data) => {
@@ -107,7 +109,7 @@ const isEditMode = computed(() => form.isEditMode.value);
 </script>
 
 <template>
-  <div class="company-item-editor" :class="`company-item--${mode}`">
+  <div ref="formRef" class="company-item-editor" :class="`company-item--${mode}`">
     <!-- View Mode: Company Header (aus HierarchicalDataTree verschoben) -->
     <div v-if="mode === 'view' && props.company" class="company-header" :class="{ expanded: isExpanded }">
       <!-- LEFT: Toggle Button + Actions (nur Actions im expanded) -->
@@ -205,6 +207,26 @@ const isEditMode = computed(() => form.isEditMode.value);
 
     <!-- Edit/Create Mode Form -->
     <div v-if="mode === 'edit' || mode === 'create' || isEditMode" class="company-edit-form">
+      <!-- Action Buttons (rechts oben) -->
+      <div class="form-actions-top d-flex gap-2 justify-content-end mb-3">
+        <button
+          class="btn btn-success btn-sm"
+          @click="form.save()"
+          :disabled="form.isSaving.value"
+          title="Änderungen speichern"
+        >
+          {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
+        </button>
+        <button
+          class="btn btn-warning btn-sm"
+          @click="form.requestUndo()"
+          :disabled="form.isSaving.value"
+          title="Änderungen verwerfen"
+        >
+          ↶ Verwerfen
+        </button>
+      </div>
+
       <!-- Global Error Banner -->
       <div v-if="form.errorMessage.value" class="form-error-banner">
         {{ form.errorMessage.value }}
@@ -220,7 +242,7 @@ const isEditMode = computed(() => form.isEditMode.value);
           class="form-control"
           :class="{ 'is-error': form.hasFieldError('name') }"
           placeholder="z.B. Google, Apple, Microsoft"
-          maxlength="255"
+          maxlength="100"
           required
         />
         <span v-if="form.getFieldError('name')" class="form-field-error">
@@ -237,7 +259,7 @@ const isEditMode = computed(() => form.isEditMode.value);
           :class="{ 'is-error': form.hasFieldError('summary') }"
           rows="2"
           placeholder="Kurze Beschreibung der Firma"
-          maxlength="500"
+          maxlength="5000"
         ></textarea>
         <span v-if="form.getFieldError('summary')" class="form-field-error">
           {{ form.getFieldError('summary') }}
@@ -316,25 +338,6 @@ const isEditMode = computed(() => form.isEditMode.value);
         />
       </div>
 
-      <!-- Form Action Buttons -->
-      <div class="form-actions d-flex gap-2">
-        <button
-          class="btn btn-success"
-          @click="form.save()"
-          :disabled="form.isSaving.value"
-          title="Änderungen speichern"
-        >
-          {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
-        </button>
-        <button
-          class="btn btn-warning"
-          @click="form.requestUndo()"
-          :disabled="form.isSaving.value"
-          title="Änderungen verwerfen"
-        >
-          ↶ Verwerfen
-        </button>
-      </div>
     </div>
 
     <!-- Delete Confirmation Modal -->
@@ -422,6 +425,9 @@ const isEditMode = computed(() => form.isEditMode.value);
   transition: background 0.2s;
   flex-wrap: wrap;
   overflow: visible;
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .company-header:hover {
@@ -510,6 +516,9 @@ const isEditMode = computed(() => form.isEditMode.value);
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid rgba(255, 255, 255, 0.3);
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .company-links {
@@ -760,30 +769,69 @@ const isEditMode = computed(() => form.isEditMode.value);
   justify-content: flex-end;
 }
 
-/* ============================================
-   Responsive Design
-   ============================================ */
+/* === RESPONSIVE BREAKPOINTS ===
+ * 320px: Mobile Small - ultra compact
+ * 480px: Mobile Large - standard mobile
+ * 768px: Tablet Portrait
+ * 1024px: Tablet Landscape
+ * 1366px: Laptop
+ * 1920px: Desktop (default)
+ */
 
-@media (max-width: 768px) {
+/* 🔴 320px: Ultra-kleine Mobile */
+@media (max-width: 320px) {
   .company-header {
-    gap: 0.5rem;
-    padding: 0.75rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.5rem;
   }
 
-  .company-name {
-    font-size: 1rem;
+  .company-header-left {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+  }
+
+  .toggle-btn {
+    order: 1;
   }
 
   .company-actions {
+    order: 2;
+    width: auto;
+    flex-direction: row;
+    gap: 0.1rem;
+  }
+
+  .company-info {
+    order: 3;
     width: 100%;
-    justify-content: flex-end;
+  }
+
+  .company-badges-section {
+    order: 4;
+    width: 100%;
+  }
+
+  .company-name {
+    font-size: 0.85rem;
+  }
+
+  .company-summary {
+    font-size: 0.8rem;
   }
 }
 
+/* 🟠 480px: Standard Mobile */
 @media (max-width: 480px) {
   .company-header {
     flex-direction: column;
     align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem;
   }
 
   .company-header-left {
@@ -816,6 +864,55 @@ const isEditMode = computed(() => form.isEditMode.value);
 
   .company-name {
     font-size: 0.95rem;
+  }
+}
+
+/* 🟡 768px: Tablet Portrait */
+@media (max-width: 768px) {
+  .company-header {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .company-name {
+    font-size: 1rem;
+  }
+
+  .company-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* 🟢 1024px-1365px: Tablet Landscape */
+@media (min-width: 769px) and (max-width: 1365px) {
+  .company-header {
+    gap: 0.75rem;
+    padding: 0.875rem;
+  }
+
+  .company-name {
+    font-size: 1.05rem;
+  }
+
+  .company-details {
+    gap: 0.4rem;
+  }
+}
+
+/* 🔵 1366px+: Laptop & Desktop */
+@media (min-width: 1366px) {
+  .company-header {
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .company-name {
+    font-size: 1.1rem;
+  }
+
+  .company-details {
+    gap: 0.5rem;
   }
 }
 </style>

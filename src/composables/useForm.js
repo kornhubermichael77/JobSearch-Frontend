@@ -36,6 +36,7 @@
 import { ref, reactive, watch, nextTick } from 'vue';
 import { createLogger } from '@/utils/logger.js';
 import { parseValidationErrors, getGlobalError } from '@/utils/parseValidationErrors.js';
+import { scrollToElement } from '@/utils/scrollUtils.js';
 
 const log = createLogger('[useForm]');
 
@@ -53,6 +54,7 @@ export const useForm = (options = {}) => {
     onSave = null,
     onCancel = null,
     onDelete = null,
+    scrollRef = null,
   } = options;
 
   // ============================================
@@ -144,6 +146,11 @@ export const useForm = (options = {}) => {
     }
     log.debug(`Started edit mode: ${mode.value}`, { state });
     isEditMode.value = true;
+
+    // Auto-Scroll zum Formular
+    if (scrollRef) {
+      nextTick(() => scrollToElement(scrollRef.value));
+    }
   };
 
   /**

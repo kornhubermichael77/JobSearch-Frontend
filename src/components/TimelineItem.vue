@@ -13,12 +13,11 @@
  */
 
 import { computed, ref, reactive, nextTick, watch } from 'vue';
-import flatpickr from 'flatpickr';
-import 'flatpickr/dist/flatpickr.min.css';
 import { communicationApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
+import { scrollToElement } from '@/utils/scrollUtils.js';
 
 const log = createLogger('[TimelineItem]');
 
@@ -72,6 +71,7 @@ watch(
 /**
  * State Management
  */
+const formRef = ref(null);
 const isEditMode = ref(false);
 const isSaving = ref(false);
 const errorMessage = ref('');
@@ -101,11 +101,6 @@ const formData = reactive({
   duration: '',
   conclusion: '',
 });
-
-/**
- * Datepicker ref
- */
-const datePickerInstance = ref(null);
 
 /**
  * Type-spezifische Icons und Farben
@@ -200,16 +195,22 @@ const safeStartEdit = async () => {
 const startEdit = async () => {
   isEditMode.value = true;
   errorMessage.value = '';
+
+  // Auto-Scroll zum Formular
+  nextTick(() => scrollToElement(formRef.value));
   
   if (props.mode === 'edit') {
     // ✅ EDIT MODE: Kopiere aktuelle Daten
     originalData.value = JSON.parse(JSON.stringify(props.communication));
     Object.assign(formData, props.communication);
     
-    // ✅ Entferne Sekunden aus Datum (falls vorhanden)
+    // Format für datetime-local: YYYY-MM-DDTHH:MM (exakt, keine Sekunden/Timezone)
     if (formData.date) {
-      // Format: "2026-04-03T10:30:45" oder "2026-04-03 10:30:45" → "2026-04-03 10:30"
-      formData.date = formData.date.substring(0, 16).replace('T', ' ');
+      const d = new Date(String(formData.date).replace(' ', 'T'));
+      if (!isNaN(d.getTime())) {
+        const pad = n => String(n).padStart(2, '0');
+        formData.date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
     }
   } else {
     // ✅ CREATE MODE: Leere Felder, Type vorgesetzt
@@ -233,55 +234,8 @@ const startEdit = async () => {
       duration: '',
       conclusion: '',
     });
-    // Datum auf jetzt setzen (ohne Sekunden)
-    const now = new Date();
-    now.setSeconds(0, 0); // Setze Sekunden und Millisekunden auf 0
-    formData.date = now
-      .toISOString()
-      .slice(0, 16)
-      .replace('T', ' ');
-  }
-  
-  // Initialisiere Datepicker nach nextTick
-  await nextTick();
-  initDatePicker();
-};
-
-/**
- * Initialisiere Flatpickr Datepicker
- */
-const initDatePicker = () => {
-  const dateInput = document.querySelector('[data-testid="date-picker-input"]');
-  if (dateInput) {
-    if (datePickerInstance.value) {
-      datePickerInstance.value.destroy();
-    }
-    
-    datePickerInstance.value = flatpickr(dateInput, {
-      mode: 'single',
-      enableTime: true,
-      dateFormat: 'Y-m-d H:i',     // UI Anzeigeformat: YYYY-MM-DD HH:MM
-      time_24hr: true,             // ✅ 24-Stunden-Format
-      weekNumbers: false,
-      firstDayOfWeek: 2,           // Test: 2 statt 1 für Montag-Start
-      defaultDate: formData.date ? new Date(formData.date.replace(' ', 'T')) : new Date(),
-      // locale nicht gesetzt = English fallback (kein undefined-Fehler)
-      clickOpens: false,           // ✅ Nur Icon öffnet Picker, nicht Textfeld
-      appendTo: document.body,     // Append to body wie üblich
-      static: false,
-      onChange: (selectedDates) => {
-        if (selectedDates[0]) {
-          // Format to YYYY-MM-DD HH:MM mit Leerzeichen (kein T)
-          const d = selectedDates[0];
-          const year = d.getFullYear();
-          const month = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          const hours = String(d.getHours()).padStart(2, '0');
-          const minutes = String(d.getMinutes()).padStart(2, '0');
-          formData.date = `${year}-${month}-${day} ${hours}:${minutes}`;
-        }
-      },
-    });
+    // Heutiges Datum + aktuelle Uhrzeit als Default (YYYY-MM-DDTHH:MM)
+    formData.date = new Date().toISOString().slice(0, 16);
   }
 };
 
@@ -289,21 +243,7 @@ const initDatePicker = () => {
  * Setze Datum auf jetzt
  */
 const setDateToNow = () => {
-  const now = new Date();
-  // Display Format: YYYY-MM-DD HH:MM (mit Leerzeichen für UI)
-  const displayFormat = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16)  // YYYY-MM-DDTHH:MM
-    .replace('T', ' '); // Ersetze T mit Leerzeichen für UI
-  
-  // ✅ WICHTIG: Speichere displayFormat (mit Leerzeichen)
-  // Der Picker konvertiert es automatisch, und der User sieht das Leerzeichen
-  formData.date = displayFormat;
-  
-  // Aktualisiere Datepicker
-  if (datePickerInstance.value) {
-    datePickerInstance.value.setDate(now);
-  }
+  formData.date = new Date().toISOString().slice(0, 16);
 };
 
 /**
@@ -332,8 +272,8 @@ const saveChanges = async () => {
     const jobId = props.jobId;
     const communicationType = props.mode === 'create' ? props.communicationType : props.communication.type;
     
-    // Konvertiere Datumsformat: "2026-04-09 06:45" → "2026-04-09T06:45:00"
-    const formattedDate = formData.date ? formData.date.replace(' ', 'T') + ':00' : null;
+    // Konvertiere Datumsformat: "2026-04-09T06:45" → "2026-04-09T06:45:00"
+    const formattedDate = formData.date ? formData.date + ':00' : null;
     
     // Baue Payload (gleich für edit und create)
     const payload = {
@@ -413,10 +353,6 @@ const confirmUndo = () => {
   // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel in edit-mode
   editorConflict.stopEdit(elementId.value);
 
-  if (datePickerInstance.value) {
-    datePickerInstance.value.destroy();
-    datePickerInstance.value = null;
-  }
 };
 
 /**
@@ -464,6 +400,7 @@ const shouldShowField = (fieldName) => {
 <template>
   <!-- Communication Item Container -->
   <div
+    ref="formRef"
     class="timeline-item"
     :style="{ backgroundColor: config.bgColor }"
   >
@@ -575,16 +512,15 @@ const shouldShowField = (fieldName) => {
           {{ errorMessage }}
         </div>
 
-        <!-- Datum/Zeit mit Picker -->
+        <!-- Datum -->
         <div class="edit-field">
-          <label>Datum/Zeit:</label>
+          <label>Datum:</label>
           <div class="edit-field-content date-picker-container">
             <input
               v-model="formData.date"
-              type="text"
+              type="datetime-local"
               class="form-control form-control-sm"
               data-testid="date-picker-input"
-              placeholder="YYYY-MM-DD HH:MM"
             />
           </div>
         </div>
@@ -846,6 +782,9 @@ const shouldShowField = (fieldName) => {
   cursor: pointer;
   transition: background 0.2s;
   background: rgba(255, 255, 255, 0.7);
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .timeline-header:hover {
@@ -935,6 +874,9 @@ const shouldShowField = (fieldName) => {
   font-size: 0.9rem;
   position: relative;
   z-index: 0;
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .detail-field {
@@ -1002,12 +944,8 @@ const shouldShowField = (fieldName) => {
  * Date Picker Container & Icon
  */
 .date-picker-container {
-  position: relative;
-}
-
-.date-picker-container input[type="text"] {
-  pointer-events: none;           /* ✅ Input nicht anclickbar */
-  cursor: default;                /* Kein Text-Selection Cursor */
+  display: flex;
+  align-items: center;
 }
 
 .edit-field input[type="text"],
@@ -1133,8 +1071,70 @@ const shouldShowField = (fieldName) => {
 /**
  * Responsive
  */
-@media (max-width: 768px) {
+
+/* 🔴 320px: Mobile Small */
+@media (max-width: 320px) {
   .timeline-header {
+    gap: 0.25rem;
+    padding: 0.5rem;
+  }
+
+  .timeline-summary {
+    flex-wrap: wrap;
+    gap: 0.1rem;
+    font-size: 0.8rem;
+  }
+
+  .timeline-actions {
+    margin-left: auto;
+    gap: 0.1rem;
+  }
+
+  .timeline-details {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  .detail-field {
+    gap: 0.25rem;
+    font-size: 0.85rem;
+  }
+
+  .detail-field strong {
+    min-width: 80px;
+  }
+}
+
+/* 🟠 480px: Mobile Large */
+@media (max-width: 480px) {
+  .timeline-header {
+    gap: 0.4rem;
+    padding: 0.625rem;
+  }
+
+  .timeline-summary {
+    flex-wrap: wrap;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+  }
+
+  .timeline-actions {
+    margin-left: auto;
+    gap: 0.2rem;
+  }
+
+  .timeline-details {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .detail-field {
+    font-size: 0.9rem;
+  }
+}
+
+/* 🟡 768px: Tablet Portrait */
+@media (max-width: 768px) {\n  .timeline-header {
     gap: 0.5rem;
   }
 
@@ -1161,6 +1161,46 @@ const shouldShowField = (fieldName) => {
 
   .modal-content {
     margin: 1rem;
+  }
+}
+
+/* 🟢 1024px-1365px: Tablet Landscape */
+@media (min-width: 769px) and (max-width: 1365px) {
+  .timeline-header {
+    gap: 0.65rem;
+  }
+
+  .timeline-details {
+    padding: 0.875rem;
+    gap: 0.625rem;
+  }
+
+  .detail-field {
+    gap: 0.4rem;
+  }
+
+  .detail-field strong {
+    min-width: 110px;
+  }
+}
+
+/* 🔵 1366px+: Laptop & Desktop */
+@media (min-width: 1366px) {
+  .timeline-header {
+    gap: 0.75rem;
+  }
+
+  .timeline-details {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .detail-field {
+    gap: 0.5rem;
+  }
+
+  .detail-field strong {
+    min-width: 100px;
   }
 }
 </style>

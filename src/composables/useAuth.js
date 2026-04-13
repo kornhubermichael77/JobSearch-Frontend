@@ -6,7 +6,7 @@
  */
 
 import { ref } from 'vue';
-import { authApi, logout as apiLogout } from '@/services/api.js';
+import { authApi, logout as apiLogout, fetchCsrfToken } from '@/services/api.js';
 
 // Reactive State
 const user = ref(null);
@@ -23,15 +23,23 @@ export const login = async (username, password) => {
   error.value = null;
 
   try {
-    // API: POST /api/auth/login
-    // Backend setzt Set-Cookie Header automatisch
-    const response = await authApi.login(username, password);
+    // 1. CSRF-Token holen (setzt XSRF-TOKEN Cookie)
+    await fetchCsrfToken();
+
+    // 2. POST /api/auth/login (Form-Request mit CSRF-Header)
+    await authApi.login(username, password);
+
+    // 3. Nach Login neuen CSRF-Token holen (neue Session = neuer Token)
+    await fetchCsrfToken();
+
+    // 4. User-Info vom Backend holen
+    const meResponse = await authApi.getMe();
 
     // Speichere User-Info
-    user.value = response.data;
+    user.value = meResponse.data;
     isLoggedIn.value = true;
 
-    return response.data;
+    return meResponse.data;
   } catch (err) {
     isLoggedIn.value = false;
     error.value = err.response?.data?.error || 'Login fehlgeschlagen';

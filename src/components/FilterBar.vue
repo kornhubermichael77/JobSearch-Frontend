@@ -504,8 +504,51 @@ watch(() => store.state.filters, (newFilters) => {
 }
 
 /**
- * Mobile Responsive
+ * === RESPONSIVE BREAKPOINTS ===
  */
+
+/* 🔴 320px: Mobile Small */
+@media (max-width: 320px) {
+  .filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .filter-container {
+    padding: 0 0.5rem;
+  }
+
+  .form-select-sm,
+  .form-control-sm {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.375rem;
+  }
+
+  .filter-item label {
+    font-size: 0.8rem;
+    margin-bottom: 0.1rem;
+  }
+}
+
+/* 🟠 480px: Mobile Large */
+@media (max-width: 480px) {
+  .filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.625rem;
+  }
+
+  .filter-container {
+    padding: 0 0.625rem;
+  }
+
+  .form-select-sm,
+  .form-control-sm {
+    font-size: 0.8rem;
+    padding: 0.3rem 0.5rem;
+  }
+}
+
+/* 🟡 768px: Tablet Portrait */
 @media (max-width: 768px) {
   .filter-grid {
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -519,6 +562,30 @@ watch(() => store.state.filters, (newFilters) => {
   .form-select-sm,
   .form-control-sm {
     font-size: 0.8rem;
+  }
+}
+
+/* 🟢 1024px-1365px: Tablet Landscape */
+@media (min-width: 769px) and (max-width: 1365px) {
+  .filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.875rem;
+  }
+
+  .filter-container {
+    padding: 0 0.875rem;
+  }
+}
+
+/* 🔵 1366px+: Laptop & Desktop */
+@media (min-width: 1366px) {
+  .filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+  }
+
+  .filter-container {
+    padding: 0 1rem;
   }
 }
 </style>

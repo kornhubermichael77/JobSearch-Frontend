@@ -25,17 +25,17 @@ export const VALIDATION_RULES = {
    * Entspricht: Company.java Entity mit @Size, @NotBlank, @Email
    */
   company: {
-    // Name: erforderlich, 1-255 Zeichen
+    // Name: erforderlich, 1-100 Zeichen
     name: {
       min: 1,
-      max: 255,
+      max: 100,
       required: true,
-      message: 'Name muss 1-255 Zeichen sein',
+      message: 'Name muss 1-100 Zeichen sein',
     },
-    // Summary: optional, max 500 Zeichen
+    // Summary: optional, max 5000 Zeichen
     summary: {
-      max: 500,
-      message: 'Zusammenfassung: max. 500 Zeichen',
+      max: 5000,
+      message: 'Zusammenfassung: max. 5000 Zeichen',
     },
     // URL: optional, max 500 Zeichen
     url: {

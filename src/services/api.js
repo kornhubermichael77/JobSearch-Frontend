@@ -31,6 +31,51 @@ const axiosInstance = axios.create({
 });
 
 /**
+ * ============================================
+ * CSRF Token Management
+ * ============================================
+ * Backend: GET /api/auth/csrf setzt XSRF-TOKEN Cookie.
+ * Client liest Cookie-Wert und sendet ihn als X-XSRF-TOKEN Header
+ * bei jedem mutierenden Request (POST/PUT/DELETE/PATCH).
+ */
+
+/**
+ * Liest den Wert eines Cookies nach Name.
+ */
+const getCookie = (name) => {
+  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[2]) : null;
+};
+
+/**
+ * Holt CSRF-Token vom Backend (setzt XSRF-TOKEN Cookie).
+ * Muss VOR dem ersten mutierenden Request aufgerufen werden (z.B. vor Login).
+ */
+export const fetchCsrfToken = async () => {
+  try {
+    await axiosInstance.get('/auth/csrf');
+    log.debug('CSRF cookie set');
+  } catch (err) {
+    log.error('Failed to fetch CSRF token:', err.message);
+    throw err;
+  }
+};
+
+/**
+ * Request-Interceptor: CSRF-Token aus Cookie lesen und als Header anhängen
+ */
+axiosInstance.interceptors.request.use((config) => {
+  const method = config.method?.toLowerCase();
+  if (['post', 'put', 'delete', 'patch'].includes(method)) {
+    const token = getCookie('XSRF-TOKEN');
+    if (token) {
+      config.headers['X-XSRF-TOKEN'] = token;
+    }
+  }
+  return config;
+});
+
+/**
  * Interceptor: Fehlerbehandlung zentralisiert
  * - 401 (Unauthorized) = Session abgelaufen → zurück zu Login
  * - 400/422 = Validation Errors → Lass Client Error Handling durchführen
@@ -77,13 +122,27 @@ axiosInstance.interceptors.response.use(
  */
 
 export const authApi = {
+  // GET /api/auth/csrf (kein Login nötig, setzt XSRF-TOKEN Cookie)
+  getCsrf: () => axiosInstance.get('/auth/csrf'),
+
   // POST /api/auth/register
   register: (username, password, email) =>
     axiosInstance.post('/auth/register', { username, password, email }),
 
-  // POST /api/auth/login
-  login: (username, password) =>
-    axiosInstance.post('/auth/login', { username, password }),
+  // POST /api/auth/login (Form-Request, benötigt CSRF-Token)
+  // Content-Type: application/x-www-form-urlencoded
+  login: (username, password, rememberMe = false) => {
+    const params = new URLSearchParams();
+    params.append('username', username);
+    params.append('password', password);
+    params.append('rememberMe', rememberMe);
+    return axiosInstance.post('/auth/login', params, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+  },
+
+  // GET /api/auth/me (User-Info nach Login)
+  getMe: () => axiosInstance.get('/auth/me'),
 
   // POST /api/auth/forgot-password
   forgotPassword: (email) =>
@@ -158,9 +217,6 @@ export const jobApi = {
   // Params: status, companyId
   getAll: (params = {}) =>
     axiosInstance.get('/jobs', { params }),
-
-  // GET /api/jobs/{id}
-  getById: (id) => axiosInstance.get(`/jobs/${id}`),
 
   // POST /api/jobs
   // REQUIRED: companyId

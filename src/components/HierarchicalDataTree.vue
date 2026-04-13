@@ -637,6 +637,10 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
+  /* 🔒 Flex-Children respektieren diese Breite */
+  /* min-width: 0 erlaubt Shrinking unter natural size */
 }
 
 .create-company-section {

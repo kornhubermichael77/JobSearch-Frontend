@@ -13,9 +13,7 @@
  * - Headquarter Boolean Checkbox
  */
 
-import { ref, computed, watch, nextTick } from 'vue';
-import flatpickr from 'flatpickr';
-import 'flatpickr/dist/flatpickr.min.css';
+import { ref, computed, watch } from 'vue';
 import { addressApi, jobApi } from '@/services/api.js';
 import { useForm } from '@/composables/useForm.js';
 import { createLogger } from '@/utils/logger.js';
@@ -79,15 +77,13 @@ const addressFields = props.userAddressMode
   ? ['street', 'number', 'postcode', 'city', 'country']
   : ['street', 'number', 'postcode', 'city', 'country', 'traveltime', 'headquarter', 'distance'];
 
-// Time Picker instance ref für traveltime
-const travelTimePickerInstance = ref(null);
-const travelTimeInputRef = ref(null);  // ✅ Template Ref statt querySelector
-
 // Initialize useForm composable
+const formRef = ref(null);
 const form = useForm({
   initialMode: props.mode,
   initialData: props.address,
   fields: addressFields,
+  scrollRef: formRef,
   validate: (data) => {
     // Keine erforderlichen Felder
     // Aber für Company/Job-Adressen: Distance sollte zwischen 0-999.99 sein
@@ -161,21 +157,11 @@ const form = useForm({
   },
   onDelete: async () => {
     await addressApi.delete(props.address.id);
+    emit('delete', props.address.id);
     // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Delete
     editorConflict.stopEdit(elementId.value);
   },
 });
-
-// Watcher: Initialisiere Picker wenn EditMode aktiviert wird (nur für Company/Job-Adressen)
-watch(
-  () => form.isEditMode.value,
-  async (newValue) => {
-    if (newValue && !props.userAddressMode) {
-      await nextTick();
-      initTimePicker();
-    }
-  }
-);
 
 // Watcher: Re-sync form.state wenn props.address sich ändert
 // (z.B. wenn Adresse aus- und eingeblendet wird)
@@ -225,62 +211,19 @@ const decimalSeparator = getDecimalSeparator();
  * Computed Properties für direkten Zugriff auf form-Properties
  */
 const isEditMode = computed(() => form.isEditMode.value);
-const initTimePicker = () => {
-  const timeInput = travelTimeInputRef.value;  // ✅ Nutze Template Ref statt querySelector
-  if (timeInput) {
-    if (travelTimePickerInstance.value) {
-      travelTimePickerInstance.value.destroy();
-    }
 
-    // Extract time from various formats: "HH:MM", "1970-01-01T01:30:00", "01:30:00"
-    let timeValue = form.state.traveltime;
-    let timeForDefault = null;
-
-    if (timeValue) {
-      // Format: "1970-01-01T01:30:00" oder "01:30:00" → Extract "HH:MM"
-      if (timeValue.includes('T')) {
-        timeForDefault = timeValue.split('T')[1]?.substring(0, 5); // HH:MM
-      } else if (timeValue.includes(':')) {
-        timeForDefault = timeValue.substring(0, 5); // HH:MM
-      }
+// Normalisiere traveltime auf HH:MM wenn Edit-Mode aktiv wird
+// Backend liefert z.B. "1970-01-01T01:30:00" – type="time" braucht HH:MM
+watch(isEditMode, (active) => {
+  if (active && form.state.traveltime) {
+    const val = String(form.state.traveltime);
+    if (val.includes('T')) {
+      form.state.traveltime = val.split('T')[1]?.substring(0, 5) || '';
+    } else if (val.length > 5) {
+      form.state.traveltime = val.substring(0, 5);
     }
-
-    // Build defaultDate: Zeit ohne Sekunden verwenden
-    let defaultDate;
-    if (timeForDefault) {
-      const [hours, minutes] = timeForDefault.split(':');
-      defaultDate = new Date(1970, 0, 1, parseInt(hours), parseInt(minutes), 0);
-    } else {
-      // Keine Zeit vorhanden: Aktuelle Zeit verwenden, aber auf Minuten runden (keine Sekunden)
-      const now = new Date();
-      defaultDate = new Date(1970, 0, 1, now.getHours(), now.getMinutes(), 0);
-      // Setze auch form.state.traveltime mit der aktuellen Zeit
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      form.state.traveltime = `${hours}:${minutes}`;
-    }
-    
-    travelTimePickerInstance.value = flatpickr(timeInput, {
-      mode: 'single',
-      enableTime: true,
-      noCalendar: true,                    // Nur Zeit, kein Kalendar
-      dateFormat: 'H:i',                   // HH:MM format (KEINE Sekunden)
-      time_24hr: true,
-      enableSeconds: false,                // Keine Sekunden anzeigen
-      defaultDate: defaultDate,
-      clickOpens: false,                   // ✅ Nur Icon öffnet Picker, nicht Textfeld
-      // appendTo: document.body removed - icon renders inline with input
-      onChange: (selectedDates) => {
-        if (selectedDates[0]) {
-          const d = selectedDates[0];
-          const hours = String(d.getHours()).padStart(2, '0');
-          const minutes = String(d.getMinutes()).padStart(2, '0');
-          form.state.traveltime = `${hours}:${minutes}`;
-        }
-      },
-    });
   }
-};
+});
 
 /**
  * Formatiere Adresse zur Anzeige
@@ -346,7 +289,7 @@ const formatDistance = (dist) => {
 
 <template>
   <!-- Address Item Container -->
-  <div class="address-item" :class="`address-item--${parentType}`">
+  <div ref="formRef" class="address-item" :class="`address-item--${parentType}`">
     <!-- Header (View mode: Toggle + Summary | Edit mode: Action Buttons) -->
     <div class="address-header" :class="{ 'edit-mode': form.isEditMode.value }">
       <!-- View Mode: Toggle + Summary + Actions -->
@@ -525,18 +468,12 @@ const formatDistance = (dist) => {
           <!-- Anfahrtszeit -->
           <div class="form-field-group">
             <label for="traveltime" class="form-label-combined">Anfahrtszeit (HH:MM)</label>
-            <div class="time-picker-container">
-              <input
-                ref="travelTimeInputRef"
-                id="traveltime"
-                v-model="form.state.traveltime"
-                type="text"
-                class="form-control"
-                style="pointer-events: none; cursor: default;"
-                placeholder="00:00"
-                data-testid="traveltime-picker-input"
-              />
-            </div>
+            <input
+              id="traveltime"
+              v-model="form.state.traveltime"
+              type="time"
+              class="form-control"
+            />
           </div>
 
           <!-- Distance -->
@@ -965,35 +902,6 @@ const formatDistance = (dist) => {
   font-weight: 600;
   color: #495057;
   margin-bottom: 0;
-}
-
-/**
- * Input Group (Time Picker) - Button versteckt, flatpickr icon wird genutzt
- */
-.input-group {
-  display: flex;
-  gap: 0.25rem;
-  flex: 1;
-  min-width: 200px;
-}
-
-.input-group .form-control {
-  flex: 1;
-}
-
-/**
- * Time Picker Container - Für flatpickr Icon-Generierung
- */
-.time-picker-container {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.time-picker-container .form-control {
-  flex: 1;
-  pointer-events: none;            /* ✅ Input nicht klickbar - Icon wird freigelegt */
-  cursor: default;
 }
 
 /**

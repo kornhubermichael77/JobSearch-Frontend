@@ -810,5 +810,9 @@ export function useAppStore() {
     startEditingElement: (elementId) => actions.startEditingElement(elementId),
     stopEditingElement: (elementId) => actions.stopEditingElement(elementId),
     forceStopAllEditing: () => actions.forceStopAllEditing(),
+
+    // ✅ Create Job Mode
+    startCreateJob: (companyId) => actions.startCreateJob(companyId),
+    cancelCreateJob: () => actions.cancelCreateJob(),
   };
 }

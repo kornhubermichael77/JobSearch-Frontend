@@ -26,6 +26,7 @@ import { computed } from 'vue';
 import CompanyItem from './CompanyItem.vue';
 import AddressItem from './AddressItem.vue';
 import JobTree from './JobTree.vue';
+import JobItem from './JobItem.vue';
 import { useAppStore } from '@/stores';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
@@ -352,6 +353,20 @@ const handleCreateJob = (companyId) => {
   emit('create-job', companyId);
 };
 
+const handleStartCreateJob = () => {
+  store.startCreateJob(props.company.id);
+};
+
+const handleCancelCreateJob = () => {
+  store.cancelCreateJob();
+};
+
+const handleJobCreated = (newJob) => {
+  store.cancelCreateJob();
+  // Jobs-Map wird beim nächsten Load aktualisiert
+  emit('load-jobs', props.company.id);
+};
+
 const handleFilterByJob = (jobId) => {
   emit('filter-by-job', jobId);
 };
@@ -470,6 +485,7 @@ const handleReset = () => {
           :timelines-map="timelinesMap"
           :loading-timeline-map="loadingTimelineMap"
           :communication-statuses="communicationStatuses"
+          :job-statuses="jobStatuses"
           :communication-types="communicationTypes"
           :available-people="availablePeople"
           @load-timeline="handleLoadTimeline"
@@ -485,6 +501,25 @@ const handleReset = () => {
       <div v-else class="text-muted text-center py-2">
         <em>Keine Jobs vorhanden</em>
       </div>
+
+      <!-- + Job Button -->
+      <div v-if="store.state.creatingJobForCompanyId !== company.id" class="mt-2 text-center">
+        <button class="btn btn-sm btn-outline-success" @click="handleStartCreateJob">
+          ➕ Neuen Job bei {{ company.name }}
+        </button>
+      </div>
+
+      <!-- Create Job Form (wenn aktiv) -->
+      <JobItem
+        v-if="store.state.creatingJobForCompanyId === company.id"
+        :job="null"
+        :company-id="company.id"
+        :mode="'create'"
+        :job-statuses="jobStatuses"
+        :is-expanded="true"
+        @update="handleJobCreated"
+        @delete="handleCancelCreateJob"
+      />
     </div>
   </div>
 </template>
@@ -507,11 +542,13 @@ const handleReset = () => {
 }
 
 .addresses-section {
-  /* Einrücken für visual Hierarchie */
-  margin-left: 20px;
-  padding: 8px 0;
+  /* Einrücken für visual Hierarchie - rem-based für responsive */
+  margin-left: 1rem;      /* 🔒 20px → 1rem */
+  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #ddd;
-  padding-left: 12px;
+  padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
+  min-width: 0;           /* 🔒 CRITICAL: Allow shrinking children below natural size */
+  overflow: hidden;       /* 🔒 Prevent children from overflowing */
 
   /**
    * Visual Trennung der Adressen-Section
@@ -520,16 +557,18 @@ const handleReset = () => {
 }
 
 .create-address-button {
-  margin: 8px 0;
-  padding: 4px 0;
+  margin: 0.5rem 0;   /* 🔒 8px → 0.5rem */
+  padding: 0.25rem 0; /* 🔒 4px → 0.25rem */
 }
 
 .jobs-section {
-  /* Einrücken für visual Hierarchie */
-  margin-left: 20px;
-  padding: 8px 0;
+  /* Einrücken für visual Hierarchie - rem-based für responsive */
+  margin-left: 1rem;      /* 🔒 20px → 1rem */
+  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #ddd;
-  padding-left: 12px;
+  padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
+  min-width: 0;           /* 🔒 CRITICAL: Allow shrinking children below natural size */
+  overflow: visible;      /* Dropdown muss über nachfolgende Elemente ragen können */
 
   /**
    * Die JobTree Komponenten werden hier
