@@ -162,12 +162,12 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
 
     <!-- Create Button (nur wenn nicht gerade eine erstellt wird) -->
     <div v-else class="create-communication-button mt-2">
-      <button
-        class="btn btn-sm btn-info"
-        @click="handleStartCreate"
-      >
-        ➕ Neue Kommunikation erstellen
-      </button>
+        <button
+          class="btn btn-sm btn-info communication-create-btn"
+          @click="handleStartCreate"
+        >
+          ➕ Neue Kommunikation erstellen
+        </button>
     </div>
 
     <!-- Pagination Controls -->
@@ -196,6 +196,17 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
 <style scoped>
 .communications-list {
   margin-top: 1rem;
+}
+
+.communication-create-btn {
+  background-color: #c98d74;
+  color: #fffaf6;
+  border-color: #c98d74;
+}
+
+.communication-create-btn:hover:not(:disabled) {
+  background-color: #b67b63;
+  border-color: #ad725b;
 }
 
 .communications-container {

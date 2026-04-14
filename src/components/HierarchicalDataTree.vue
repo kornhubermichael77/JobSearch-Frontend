@@ -44,7 +44,7 @@
  *    - JobTree: Sub-Komponente für Job-Level (lazy imported)
  */
 
-import { ref, computed, nextTick, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import CompanyItem from './CompanyItem.vue';
 import CompanyTree from './CompanyTree.vue';
 import { companyApi } from '@/services/api.js';
@@ -277,6 +277,52 @@ const handleCompanyDelete = async (companyId) => {
   }
 };
 
+const doesJobMatchActiveFilters = (job) => {
+  if (!job) return false;
+
+  if (store.state.filters?.jobId && job.id !== store.state.filters.jobId) {
+    return false;
+  }
+
+  if (store.state.filters?.jobStatus && job.status !== store.state.filters.jobStatus) {
+    return false;
+  }
+
+  return true;
+};
+
+const getJobsForCompany = (companyId) => {
+  const jobsFromFilterData = (props.allJobsForFilter || []).filter(job => job.companyId === companyId);
+  if (jobsFromFilterData.length > 0) {
+    return jobsFromFilterData;
+  }
+  return props.jobsMap?.[companyId] || [];
+};
+
+const syncJobsListVisibilityWithFilters = () => {
+  const hasJobFilter = !!store.state.filters?.jobId || !!store.state.filters?.jobStatus;
+
+  if (!hasJobFilter) {
+    return;
+  }
+
+  const visibleCompanyIds = new Set((visibleCompanies.value || []).map(company => company.id));
+
+  visibleCompanyIds.forEach((companyId) => {
+    const matchingJobs = getJobsForCompany(companyId).filter(doesJobMatchActiveFilters);
+
+    if (matchingJobs.length > 0) {
+      store.showJobsList(companyId);
+
+      if (!props.jobsMap?.[companyId] && !props.loadingJobsMap?.[companyId]) {
+        emit('load-jobs', companyId);
+      }
+    } else {
+      store.state.expandedJobsListsByCompanyId.delete(companyId);
+    }
+  });
+};
+
 /**
  * ============================================
  * FILTER WATCHERS
@@ -299,10 +345,10 @@ const handleCompanyDelete = async (companyId) => {
  * 3️⃣ Nur jobId: Firma suchen → auto-expandieren + scroll
  */
 watch(
-  [() => store.state.filters?.companyId, () => store.state.filters?.jobId, () => store.state.filters?.jobStatus],
+  [() => store.state.filters?.companyId, () => store.state.filters?.jobId, () => store.state.filters?.jobStatus, () => props.allJobsForFilter?.length],
   ([newCompanyId, newJobId, newStatus]) => {
-    // 🚪 EXIT: Kein Filter gesetzt
-    if (!newCompanyId && !newJobId && !newStatus) return;
+      // 🚪 EXIT: Kein Filter gesetzt
+      if (!newCompanyId && !newJobId && !newStatus) return;
 
     log.debug('🎯 Filter geändert - Checking Auto-expand Logic', {
       companyId: newCompanyId,
@@ -310,157 +356,14 @@ watch(
       status: newStatus,
     });
 
-    // ⏸️ EXIT: Nur companyId Filter (keine jobId)
+    // ⏸️ EXIT: Nur companyId Filter (weder jobId noch jobStatus)
     // → User möchte Firma sehen, aber NICHT auto-expandieren
-    if (newCompanyId && !newJobId) {
-      log.debug('✋ Company Filter ohne Job - KEINE Auto-Expand (User klickt manuell)');
+    if (newCompanyId && !newJobId && !newStatus) {
+      log.debug('✋ Company Filter ohne Job und ohne Status - KEINE Auto-Expand (User klickt manuell)');
       return;
     }
 
-    // ✅ Ab hier: jobId Filter ist gesetzt → Auto-expand triggern
-    if (!newJobId) {
-      log.debug('➡️ Weder jobId noch jobStatus Filter - beende');
-      return;
-    }
-
-    if (!props.companies) return;
-
-    /**
-     * 1️⃣ FIND TARGET COMPANY
-     */
-    let targetCompanyId = newCompanyId;
-
-    // Wenn nur jobId gesetzt (keine companyId), finde die Firma des Jobs
-    if (!targetCompanyId && newJobId) {
-      targetCompanyId = props.allJobsForFilter?.find(
-        j => j.id === newJobId
-      )?.companyId;
-
-      if (!targetCompanyId) {
-        log.warn('⚠️ Keine Company gefunden für Job:', newJobId);
-        return;
-      }
-    }
-
-    if (!targetCompanyId) {
-      log.debug('⚠️ Kein Target Company gefunden');
-      return;
-    }
-
-    /**
-     * 2️⃣ EXPAND COMPANY (wenn jobId Filter)
-     */
-    store.expandCompany(targetCompanyId);
-    log.debug('✅ Company Auto-Expandiert (wegen jobId Filter):', targetCompanyId);
-
-    /**
-     * 3️⃣ SHOW JOBS LIST (wenn jobId Filter)
-     */
-    store.showJobsList(targetCompanyId);
-    log.debug('✅ Jobs-Liste Auto-Expandiert (wegen jobId Filter):', targetCompanyId);
-
-    /**
-     * 4️⃣ EXPAND JOB (wenn jobId Filter)
-     */
-    if (newJobId) {
-      store.expandJob(newJobId);
-      log.debug('✅ Job Auto-Expandiert:', newJobId);
-    }
-
-    /**
-     * 5️⃣ LOAD DATA (falls nötig)
-     */
-    if (!props.jobsMap?.[targetCompanyId]) {
-      emit('load-jobs', targetCompanyId);
-      log.debug('📥 Lade Jobs für Company:', targetCompanyId);
-    }
-
-    if (newJobId && !props.timelinesMap?.[newJobId]) {
-      emit('load-timeline', newJobId);
-      log.debug('📥 Lade Timeline für Job:', newJobId);
-    }
-
-    /**
-     * 6️⃣ SCROLL (wenn jobId Filter)
-     * Scrolle zum gefilterten Job, aber mit Offset für fixed Header
-     * 
-     * PROBLEM: Ohne Offset würde der Job unter FilterBar verschwinden
-     * LÖSUNG: Berechne die Höhe von Header + FilterBar
-     * 
-     * BROWSER-KOMPATIBILITÄT:
-     * ✅ Modern (Chrome 69+, Firefox 68+): Nutze scroll-margin-top
-     * ✅ Alt (IE, Safari <): Fallback zu window.scrollTo()
-     */
-    if (newJobId) {
-      nextTick(() => {
-        const jobElement = document.querySelector(`[data-job-id="${newJobId}"]`);
-        if (!jobElement) {
-          log.warn('⚠️ Job Element nicht gefunden:', newJobId);
-          return;
-        }
-
-        /**
-         * 1️⃣ BERECHNE OFFSET
-         * Finde die Höhe aller nicht-scrollenden Elemente:
-         * - .header-content (Logo, Buttons)
-         * - .filter-bar (die 7 Filter Dropdowns)
-         * + 20px Buffer für optische Abstände
-         */
-        const headerContent = document.querySelector('.header-content');
-        const filterBar = document.querySelector('.filter-bar');
-        
-        const headerHeight = headerContent?.offsetHeight || 0;
-        const filterBarHeight = filterBar?.offsetHeight || 0;
-        const totalOffset = headerHeight + filterBarHeight + 20;
-
-        log.debug('📏 Scroll Offset berechnet:', {
-          headerHeight,
-          filterBarHeight,
-          totalOffset,
-          jobId: newJobId
-        });
-
-        /**
-         * 2️⃣ VERSUCHE MODERNE METHODE (scroll-margin-top)
-         * Browser-Methode: CSS.supports() prüfen ob scroll-margin supported
-         */
-        let supportsScrollMargin = false;
-        try {
-          // CSS.supports() in modernen Browsern
-          supportsScrollMargin = CSS.supports('scroll-margin-top', '1px');
-        } catch (e) {
-          // Falls CSS.supports() nicht verfügbar → automatisch Fallback
-          supportsScrollMargin = false;
-        }
-
-        if (supportsScrollMargin) {
-          // ✅ MODERN: Nutze scroll-margin-top (sauberer & performanter)
-          jobElement.style.scrollMarginTop = totalOffset + 'px';
-          jobElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          log.debug('🎯 Scrolle mit scroll-margin-top (modern browser):', {
-            method: 'scroll-margin-top',
-            offset: totalOffset,
-            jobId: newJobId
-          });
-        } else {
-          // ⏮️ FALLBACK: Manuelles Scroll mit window.scrollTo (IE kompatibel)
-          // Berechne die absolute Position des Elements
-          const elementTop = jobElement.offsetTop;
-          const targetScrollTop = elementTop - totalOffset;
-          
-          window.scrollTo({
-            top: targetScrollTop,
-            behavior: 'smooth'
-          });
-          log.debug('🎯 Scrolle mit window.scrollTo (fallback):', {
-            method: 'window.scrollTo',
-            elementTop,
-            targetScrollTop,
-            jobId: newJobId
-          });
-        }
-      });
-    }
+    syncJobsListVisibilityWithFilters();
   },
   { immediate: true }
 );

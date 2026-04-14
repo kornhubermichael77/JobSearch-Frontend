@@ -182,13 +182,16 @@ onUnmounted(() => {
         <div class="header-content d-flex justify-content-between align-items-center">
           <div class="d-flex align-items-center gap-2">
             <h1 class="h4 mb-0">📋 JobSearch</h1>
-            <span v-if="user" class="text-muted">👤 {{ user.username }}</span>
+            <span v-if="user" class="header-user">
+              <span class="header-user-icon" aria-hidden="true"></span>
+              {{ user.username }}
+            </span>
           </div>
           <div class="d-flex align-items-center gap-2">
             <!-- Filter Toggle Button -->
             <button
               @click="showFilters = !showFilters"
-              class="btn btn-outline-secondary btn-sm"
+              class="btn btn-outline-secondary btn-sm header-filter-toggle-btn"
               :title="showFilters ? 'Filter ausblenden' : 'Filter anzeigen'"
             >
               {{ showFilters ? '🔽' : '▶️' }} Filter
@@ -196,7 +199,7 @@ onUnmounted(() => {
             <!-- Logout Button -->
             <button
               @click="handleLogout"
-              class="btn btn-outline-danger btn-sm"
+              class="btn btn-danger btn-sm"
             >
               🚪 Logout
             </button>
@@ -273,6 +276,12 @@ onUnmounted(() => {
  * Dashboard Layout: Header (sticky) + Filter (sticky unter Header) + Content (scroll)
  */
 
+.container-fluid {
+  background-image: url('@/assets/textures/irongrip.png');
+  background-repeat: repeat;
+  border-bottom: 1px solid #646464;
+}
+
 .dashboard-wrapper {
   min-height: 100vh;
   display: flex;
@@ -287,10 +296,10 @@ onUnmounted(() => {
  * Header (nicht mitscrollend)
  */
 .dashboard-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  /*background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);*/
   color: white;
-  padding: 6px 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 0px 0;
+  /*box-shadow: 0 2px 18px rgba(0, 0, 0, 0.1);*/
   z-index: 100;
 }
 
@@ -302,6 +311,56 @@ onUnmounted(() => {
   padding: 0.5rem 0;
 }
 
+.header-user {
+  color: #d6d9dd;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.header-user-icon {
+  position: relative;
+  width: 0.9rem;
+  height: 0.9rem;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+.header-user-icon::before,
+.header-user-icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #eef1f4;
+}
+
+.header-user-icon::before {
+  top: 0.02rem;
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 50%;
+}
+
+.header-user-icon::after {
+  bottom: 0.02rem;
+  width: 0.72rem;
+  height: 0.42rem;
+  border-radius: 0.42rem 0.42rem 0.18rem 0.18rem;
+}
+
+.header-filter-toggle-btn {
+  background-color: #595f66;
+  color: #fff;
+  border-color: #6c757d;
+}
+
+.header-filter-toggle-btn:hover:not(:disabled) {
+  background-color: #50565d;
+  color: #fff;
+  border-color: #6c757d;
+}
+
 /**
  * Filter Section (nicht scrollend, aber kollapsibel)
  */
@@ -310,12 +369,12 @@ onUnmounted(() => {
   border-bottom: 1px solid #e9ecef;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   z-index: 99;
-  padding: 1rem 0;
+  padding: 0rem 0;
   top: var(--header-height, 0px);
 }
 
 .filter-section .container-fluid {
-  padding: 0 1rem;
+  padding: 0 0rem;
 }
 
 /**
@@ -353,7 +412,7 @@ onUnmounted(() => {
 /* 🔴 320px: Ultra-kleine Mobile */
 @media (max-width: 320px) {
   .dashboard-header {
-    padding: 0.5rem 0;
+    padding: 0.0rem 0;
   }
 
   .dashboard-header h1 {
@@ -369,7 +428,7 @@ onUnmounted(() => {
 /* 🟠 480px: Standard Mobile */
 @media (max-width: 480px) {
   .dashboard-header {
-    padding: 0.75rem 0;
+    padding: 0.0rem 0;
   }
 
   .dashboard-header h1 {
@@ -384,8 +443,8 @@ onUnmounted(() => {
 /* 🟡 768px: Tablet Portrait */
 @media (max-width: 768px) {
   .dashboard-header {
-    padding: 0.15rem 0;
-    box-shadow: 0px 5px 25px rgb(44, 17, 117);
+    padding: 0.0rem 0;
+    
   }
 
   .dashboard-header h1 {
@@ -400,7 +459,7 @@ onUnmounted(() => {
 /* 🟢 1024px-1365px: Tablet Landscape */
 @media (min-width: 769px) and (max-width: 1365px) {
   .dashboard-header {
-    padding: 0.5rem 0;
+    padding: 0rem 0;
   }
 
   .dashboard-header h1 {
@@ -415,7 +474,7 @@ onUnmounted(() => {
 /* 🔵 1366px+: Laptop & Desktop */
 @media (min-width: 1366px) {
   .dashboard-header {
-    padding: 0.75rem 0;
+    padding: 0rem 0;
   }
 
   .dashboard-header h1 {

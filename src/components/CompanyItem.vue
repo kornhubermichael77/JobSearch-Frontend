@@ -125,15 +125,15 @@ const isEditMode = computed(() => form.isEditMode.value);
 
         <!-- Action Buttons (nur im expanded) -->
         <div v-if="isExpanded" class="company-actions">
+            <button 
+              class="btn btn-sm btn-outline-primary company-edit-btn" 
+              title="Bearbeiten"
+              @click="$emit('edit-request')"
+            >
+              ✏️
+            </button>
           <button 
-            class="btn btn-sm btn-outline-primary" 
-            title="Bearbeiten"
-            @click="$emit('edit-request')"
-          >
-            ✏️
-          </button>
-          <button 
-            class="btn btn-sm btn-outline-danger" 
+            class="btn btn-sm btn-danger" 
             title="Löschen"
             @click="form.requestDelete()"
           >
@@ -209,22 +209,24 @@ const isEditMode = computed(() => form.isEditMode.value);
     <div v-if="mode === 'edit' || mode === 'create' || isEditMode" class="company-edit-form">
       <!-- Action Buttons (rechts oben) -->
       <div class="form-actions-top d-flex gap-2 justify-content-end mb-3">
-        <button
-          class="btn btn-success btn-sm"
-          @click="form.save()"
-          :disabled="form.isSaving.value"
-          title="Änderungen speichern"
-        >
-          {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
-        </button>
-        <button
-          class="btn btn-warning btn-sm"
-          @click="form.requestUndo()"
-          :disabled="form.isSaving.value"
-          title="Änderungen verwerfen"
-        >
-          ↶ Verwerfen
-        </button>
+          <button
+            class="btn btn-success btn-sm"
+            @click="form.save()"
+            :disabled="form.isSaving.value"
+            title="Änderungen speichern"
+          >
+            <span class="save-btn-icon">{{ form.isSaving.value ? '💾' : '💾' }}</span>
+            <span class="save-btn-label">{{ form.isSaving.value ? 'Speichert...' : 'Speichern' }}</span>
+          </button>
+          <button
+            class="btn btn-warning btn-sm discard-btn"
+            @click="form.requestUndo()"
+            :disabled="form.isSaving.value"
+            title="Änderungen verwerfen"
+          >
+            <span class="discard-btn-icon">↶</span>
+            <span class="discard-btn-label">Verwerfen</span>
+          </button>
       </div>
 
       <!-- Global Error Banner -->
@@ -387,13 +389,13 @@ const isEditMode = computed(() => form.isEditMode.value);
             <button type="button" class="btn btn-secondary" @click="form.cancelUndo()">
               Abbrechen
             </button>
-            <button
-              type="button"
-              class="btn btn-warning"
-              @click="form.confirmUndo()"
-            >
-              ↶ Ja, verwerfen
-            </button>
+              <button
+                type="button"
+                class="btn btn-warning"
+                @click="form.confirmUndo()"
+              >
+                ↶ Ja, verwerfen
+              </button>
           </div>
         </div>
       </div>
@@ -408,11 +410,12 @@ const isEditMode = computed(() => form.isEditMode.value);
   border: 1px solid #dee2e6;
   border-radius: 0.375rem;
   margin-bottom: 0.5rem;
+  background-image: url('../assets/textures/floating-cogs.svg');
+  background-color: #6e6e6f;
 }
 
 .company-item--view {
-  background-color: #6e6e6f;
-  background-image: url('../assets/textures/floating-cogs.svg');
+  
 }
 
 /* ============================================
@@ -658,14 +661,89 @@ const isEditMode = computed(() => form.isEditMode.value);
   min-width: 32px;
 }
 
+.company-edit-btn {
+  background-color: #2f6fd1;
+  border: 1px solid #dee2e6;
+  color: #fff;
+}
+
+.company-edit-btn:hover:not(:disabled) {
+  background-color: #255bb0;
+  border-color: #dee2e6;
+  color: #fff;
+}
+
+.company-actions .btn-danger {
+  border: 1px solid #dee2e6;
+}
+
 /* ============================================
    EDIT/CREATE MODE: Form Styling
    ============================================ */
 
 .company-edit-form {
-  background: white;
   padding: 1.5rem;
   border-radius: 0.375rem;
+}
+
+.company-edit-form .form-control {
+  background-color: #eceff3;
+}
+
+.company-edit-form .form-control:focus {
+  background-color: #fff;
+  border-color: #8f3b3b;
+  box-shadow: 0 0 0 0.2rem rgba(143, 59, 59, 0.25);
+}
+
+.btn-success {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.save-btn-icon {
+  flex: 0 0 auto;
+}
+
+.save-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.btn-success:hover .save-btn-label,
+.btn-success:focus-visible .save-btn-label {
+  max-width: 8rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+
+.discard-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.discard-btn-icon {
+  flex: 0 0 auto;
+}
+
+.discard-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.discard-btn:hover .discard-btn-label,
+.discard-btn:focus-visible .discard-btn-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0.25rem;
 }
 
 .company-edit-view {

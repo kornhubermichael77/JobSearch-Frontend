@@ -366,12 +366,12 @@ const handleRemoveAddress = async () => {
       <!-- Dropdown zum Adresse der Firma zuordnen -->
       <div class="assign-address-dropdown">
         <div class="dropdown">
-          <button
-            class="btn btn-sm btn-info dropdown-toggle"
-            type="button"
-            @click="showAddressDropdown = !showAddressDropdown"
-            :aria-expanded="showAddressDropdown"
-          >
+            <button
+              class="btn btn-sm btn-info dropdown-toggle job-address-assign-btn"
+              type="button"
+              @click="showAddressDropdown = !showAddressDropdown"
+              :aria-expanded="showAddressDropdown"
+            >
             {{ hasJobAddress ? '🔄 Adresse ändern' : '➕ Adresse aus Firma zuordnen' }}
           </button>
           <ul class="dropdown-menu" :class="{ show: showAddressDropdown }" @click.stop="showAddressDropdown = false">
@@ -435,6 +435,17 @@ const handleRemoveAddress = async () => {
  *   - job-address-section: Adresse (eingerückt)
  *   - timeline-section: Timeline (eingerückt)
  */
+
+.job-address-assign-btn {
+  background-color: #c98d74;
+  color: #fffaf6;
+  border-color: #c98d74;
+}
+
+.job-address-assign-btn:hover:not(:disabled) {
+  background-color: #b67b63;
+  border-color: #ad725b;
+}
 
 .job-tree {
   /* Root container für einen Job */

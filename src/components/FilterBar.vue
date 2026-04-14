@@ -169,7 +169,24 @@ const visibleJobsForDropdown = computed(() => {
  */
 const handleCompanyChange = (companyId) => {
   log.debug(`🏢 Company Filter geändert: ${companyId}`);
+  const availableJobs = (props.allJobsForFilter && props.allJobsForFilter.length > 0)
+    ? props.allJobsForFilter
+    : (props.jobs && props.jobs.length > 0)
+      ? props.jobs
+      : [];
+
+  const selectedJob = availableJobs.find(job => job.id === store.state.filters.jobId);
+
   store.setFilter('companyId', companyId);
+
+  if (selectedJob && companyId && selectedJob.companyId !== companyId) {
+    log.debug('[FilterBar] Aktueller Job passt nicht zur neuen Firma, setze auf Alle Jobs zurück', {
+      previousJobId: selectedJob.id,
+      previousJobCompanyId: selectedJob.companyId,
+      nextCompanyId: companyId,
+    });
+    store.setFilter('jobId', null);
+  }
 };
 
 /**
@@ -250,7 +267,7 @@ onUnmounted(() => {
       <!-- Filter Inputs (Grid 7 Spalten) -->
       <div class="filter-grid">
         <!-- 1️⃣ Firma -->
-        <div class="filter-item">
+        <div class="filter-item filter-item-company">
           <label for="filter-company" class="form-label small">{{ FILTER_LABELS.global.company.icon }} {{ FILTER_LABELS.global.company.label }}</label>
           <select
             id="filter-company"
@@ -266,8 +283,25 @@ onUnmounted(() => {
           </select>
         </div>
 
+        <!-- 2️⃣ Job-Status -->
+        <div class="filter-item filter-item-job">
+          <label for="filter-job-status" class="form-label small">{{ FILTER_LABELS.global.jobStatus.icon }} {{ FILTER_LABELS.global.jobStatus.label }}</label>
+          <select
+            id="filter-job-status"
+            :class="filterClass"
+            :value="store.state.filters.jobStatus || ''"
+            :placeholder="FILTER_LABELS.global.jobStatus.placeholder"
+            @change="(e) => handleJobStatusChange(e.target.value || null)"
+          >
+            <option value="">{{ FILTER_LABELS.global.jobStatus.placeholder }}</option>
+            <option v-for="status in jobStatuses" :key="status" :value="status">
+              {{ status }}
+            </option>
+          </select>
+        </div>
+
         <!-- 1️⃣.5️⃣ Job (Bootstrap Dropdown mit Custom-Items) -->
-        <div class="filter-item">
+        <div class="filter-item filter-item-status">
           <label class="form-label small">{{ FILTER_LABELS.global.job.icon }} {{ FILTER_LABELS.global.job.label }}</label>
           <div 
             ref="jobDropdownRef"
@@ -282,7 +316,8 @@ onUnmounted(() => {
               <span v-if="!store.state.filters.jobId" class="text-muted">— Alle Jobs —</span>
               <span v-else>
                 {{
-                  visibleJobsForDropdown.find(j => j.id === store.state.filters.jobId)?.source ||
+                  String(visibleJobsForDropdown.find(j => j.id === store.state.filters.jobId)?.text || '')
+                    .split('\n')[0] ||
                   '(Job nicht gefunden)'
                 }}
               </span>
@@ -323,23 +358,6 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- 2️⃣ Job-Status -->
-        <div class="filter-item">
-          <label for="filter-job-status" class="form-label small">{{ FILTER_LABELS.global.jobStatus.icon }} {{ FILTER_LABELS.global.jobStatus.label }}</label>
-          <select
-            id="filter-job-status"
-            :class="filterClass"
-            :value="store.state.filters.jobStatus || ''"
-            :placeholder="FILTER_LABELS.global.jobStatus.placeholder"
-            @change="(e) => handleJobStatusChange(e.target.value || null)"
-          >
-            <option value="">{{ FILTER_LABELS.global.jobStatus.placeholder }}</option>
-            <option v-for="status in jobStatuses" :key="status" :value="status">
-              {{ status }}
-            </option>
-          </select>
-        </div>
-
         <!-- Reset Button -->
         <div class="filter-item filter-reset">
           <button
@@ -361,13 +379,15 @@ onUnmounted(() => {
  */
 
 .filter-bar {
-  background: #f8f9fa;
+  background-color: #6e6e6f;
+  background-image: url('@/assets/textures/irongrip.png');
+  background-repeat: repeat;
   border-bottom: 1px solid #dee2e6;
-  padding: 1rem 0;
+  padding: 0.5rem 0;
 }
 
 .filter-container {
-  padding: 0 1rem;
+  padding: 0 0.2rem;
 }
 
 /**
@@ -375,8 +395,12 @@ onUnmounted(() => {
  */
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+  grid-template-areas:
+    'company job reset'
+    'status status status';
   gap: 1rem;
+  align-items: end;
 }
 
 .filter-item {
@@ -385,9 +409,21 @@ onUnmounted(() => {
   gap: 0.25rem;
 }
 
+.filter-item-company {
+  grid-area: company;
+}
+
+.filter-item-job {
+  grid-area: job;
+}
+
+.filter-item-status {
+  grid-area: status;
+}
+
 .filter-item label {
   font-weight: 500;
-  color: #555;
+  color: #fff;
   margin-bottom: 0.25rem;
 }
 
@@ -404,8 +440,9 @@ onUnmounted(() => {
 }
 
 .form-select-sm:focus {
-  border-color: #667eea;
-  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+  background-color: #fff;
+  border-color: #8f3b3b;
+  box-shadow: 0 0 0 0.2rem rgba(143, 59, 59, 0.25);
 }
 
 .form-control-sm {
@@ -417,12 +454,26 @@ onUnmounted(() => {
  * Reset Button - separate Spalte
  */
 .filter-reset {
+  grid-area: reset;
   align-self: flex-end;
+  justify-self: start;
 }
 
 .filter-reset button {
+  background-color: #595f66;
+  color: #fff;
+  border-color: #6c757d;
   font-size: 0.875rem;
-  padding: 0.375rem 0.75rem;
+  padding: 0.375rem 0.625rem;
+  width: auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.filter-reset button:hover:not(:disabled) {
+  background-color: #50565d;
+  color: #fff;
+  border-color: #6c757d;
 }
 
 /**
@@ -434,18 +485,27 @@ onUnmounted(() => {
 }
 
 .filter-dropdown .dropdown-toggle {
+  background-color: #fff;
   color: #212529;
   font-size: 0.875rem;
   padding: 0.375rem 0.75rem;
   border-color: #dee2e6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .filter-dropdown .dropdown-toggle::after {
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.filter-dropdown .dropdown-toggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .filter-dropdown .dropdown-menu {
@@ -483,7 +543,10 @@ onUnmounted(() => {
 /* 🔴 320px: Mobile Small */
 @media (max-width: 320px) {
   .filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'company job reset'
+      'status status status';
     gap: 0.5rem;
   }
 
@@ -506,7 +569,10 @@ onUnmounted(() => {
 /* 🟠 480px: Mobile Large */
 @media (max-width: 480px) {
   .filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'company job reset'
+      'status status status';
     gap: 0.625rem;
   }
 
@@ -524,7 +590,10 @@ onUnmounted(() => {
 /* 🟡 768px: Tablet Portrait */
 @media (max-width: 768px) {
   .filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'company job reset'
+      'status status status';
     gap: 0.75rem;
   }
 
@@ -540,11 +609,6 @@ onUnmounted(() => {
 
 /* 🟢 1024px-1365px: Tablet Landscape */
 @media (min-width: 769px) and (max-width: 1365px) {
-  .filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.875rem;
-  }
-
   .filter-container {
     padding: 0 0.875rem;
   }
@@ -552,11 +616,6 @@ onUnmounted(() => {
 
 /* 🔵 1366px+: Laptop & Desktop */
 @media (min-width: 1366px) {
-  .filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 1rem;
-  }
-
   .filter-container {
     padding: 0 1rem;
   }

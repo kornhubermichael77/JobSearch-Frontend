@@ -455,14 +455,14 @@ const shouldShowField = (fieldName) => {
       <!-- Action Buttons (EDIT MODE, nicht im isEditMode) -->
       <div v-if="isExpanded && !isEditMode && props.mode === 'edit'" class="timeline-actions">
         <button
-          class="btn btn-sm btn-outline-primary"
+          class="btn btn-sm btn-secondary"
           @click.stop="startEdit"
           title="Bearbeiten"
         >
           ✏️
         </button>
         <button
-          class="btn btn-sm btn-outline-danger"
+          class="btn btn-sm btn-danger"
           @click.stop="emit('delete')"
           title="Löschen"
         >
@@ -473,7 +473,7 @@ const shouldShowField = (fieldName) => {
       <!-- Action Buttons (CREATE MODE, nicht im isEditMode) -->
       <div v-if="isExpanded && !isEditMode && props.mode === 'create'" class="timeline-actions">
         <button
-          class="btn btn-sm btn-outline-primary"
+          class="btn btn-sm btn-secondary"
           @click.stop="safeStartEdit"
           title="Bearbeiten"
         >
@@ -490,15 +490,17 @@ const shouldShowField = (fieldName) => {
           title="Speichern"
         >
           <span v-if="isSaving" class="spinner-border spinner-border-sm me-2"></span>
-          {{ isSaving ? 'Speichert...' : '✅ Speichern' }}
+          <span v-else class="save-btn-icon">✅</span>
+          <span class="save-btn-label">{{ isSaving ? 'Speichert...' : 'Speichern' }}</span>
         </button>
         <button
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm btn-secondary discard-btn"
           @click.stop="requestUndo"
           :disabled="isSaving"
           title="Änderungen verwerfen"
         >
-          ↩️ Verwerfen
+          <span class="discard-btn-icon">↩️</span>
+          <span class="discard-btn-label">Verwerfen</span>
         </button>
       </div>
     </div>
@@ -759,12 +761,84 @@ const shouldShowField = (fieldName) => {
  * Timeline Item Styling
  */
 
+.btn-secondary {
+  background-color: #2f6fd1;
+  color: #fff;
+  border: 1px solid #dee2e6;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #255bb0;
+  border-color: #dee2e6;
+}
+
+.btn-danger {
+  background-color: #dc3545;
+  color: #fff;
+  border: 1px solid #dee2e6;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #c82333;
+  border-color: #dee2e6;
+}
+
 .timeline-item {
   border-radius: 6px;
   border: 1px solid #ddd;
   overflow: hidden;
   transition: box-shadow 0.2s;
   margin-bottom: 0.5rem;
+}
+
+.btn-success {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.save-btn-icon {
+  flex: 0 0 auto;
+}
+
+.save-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.btn-success:hover .save-btn-label,
+.btn-success:focus-visible .save-btn-label {
+  max-width: 8rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+
+.discard-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.discard-btn-icon {
+  flex: 0 0 auto;
+}
+
+.discard-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.discard-btn:hover .discard-btn-label,
+.discard-btn:focus-visible .discard-btn-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0.25rem;
 }
 
 .timeline-item:hover {

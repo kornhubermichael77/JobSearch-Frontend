@@ -346,18 +346,20 @@ const formatDistance = (dist) => {
             :disabled="form.isSaving.value"
             title="Änderungen speichern"
           >
-            {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
+            <span class="save-btn-icon">💾</span>
+            <span class="save-btn-label">{{ form.isSaving.value ? 'Speichert...' : 'Speichern' }}</span>
           </button>
           <button
-            class="btn btn-warning btn-sm"
+            class="btn btn-warning btn-sm discard-btn"
             @click="form.requestUndo()"
             :disabled="form.isSaving.value"
             title="Änderungen verwerfen"
           >
-            ↶ Verwerfen
+            <span class="discard-btn-icon">↶</span>
+            <span class="discard-btn-label">Verwerfen</span>
           </button>
           <button
-            v-if="props.address && props.parentType !== 'job'"
+            v-if="props.address && props.parentType !== 'job' && props.parentType !== 'company'"
             class="btn btn-danger btn-sm"
             @click="form.requestDelete()"
             :disabled="form.isSaving.value"
@@ -596,7 +598,7 @@ const formatDistance = (dist) => {
  * Parent-type specific styling
  */
 .address-item--company {
-  border-left: 4px solid #0d6efd;  /* Company blue */
+  border: 1px solid #ffffff;  /* Company */
 }
 
 .address-item--job {
@@ -613,10 +615,43 @@ const formatDistance = (dist) => {
   padding: 0.75rem 1rem;
   user-select: none;
   border-bottom: 1px solid #dee2e6;
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(255, 221, 176);
+  border-radius: 0.375rem;
+}
+
+.address-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('@/assets/images/address.jpg');
+  background-position: right center;
+  background-size: auto 100%;
+  background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 1) 10px,
+    rgba(0, 0, 0, 0.85) 100px,
+    rgba(0, 0, 0, 0.4) 150px,
+    rgba(0, 0, 0, 0) 190px
+  );
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 1) 10px,
+    rgba(0, 0, 0, 0.85) 100px,
+    rgba(0, 0, 0, 0.4) 150px,
+    rgba(0, 0, 0, 0) 190px
+  );
+  pointer-events: none;
 }
 
 .address-header.edit-mode {
   background-color: #fff;
+}
+
+.address-item--company .address-header.edit-mode {
+  background-color: rgb(255, 221, 176);
 }
 
 .header-view {
@@ -625,12 +660,16 @@ const formatDistance = (dist) => {
   gap: 0.75rem;
   flex: 1;
   cursor: pointer;
+  position: relative;
+  z-index: 1;
 }
 
 .header-edit {
   width: 100%;
   display: flex;
   justify-content: flex-end;
+  position: relative;
+  z-index: 1;
 }
 
 .header-edit .form-actions {
@@ -704,7 +743,8 @@ const formatDistance = (dist) => {
  */
 .address-details {
   padding: 1rem;
-  background-color: #fff;
+  background-color: rgb(236, 200, 152);
+  border-radius: 0.375rem;
 }
 
 .detail-row {
@@ -764,7 +804,7 @@ const formatDistance = (dist) => {
   padding: 0.5rem 0.75rem;
   border: 1px solid #e9ecef;
   border-radius: 0.375rem;
-  background-color: #f8f9fa;
+  background-color: #ECC898;
   min-height: 2rem;
   display: flex;
   align-items: center;
@@ -776,6 +816,17 @@ const formatDistance = (dist) => {
 .address-form {
   padding: 1rem;
   background-color: #fff;
+}
+
+.address-item--company .address-form {
+  background-color: #fff1dc;
+  border-top: 1px solid rgba(165, 107, 70, 0.18);
+}
+
+.address-item--company .address-form .form-label-combined,
+.address-item--company .address-form .detail-value,
+.address-item--company .header-edit {
+  color: #6f4a35;
 }
 
 .form-container {
@@ -833,10 +884,22 @@ const formatDistance = (dist) => {
   transition: border-color 0.2s;
 }
 
+.address-item--company .form-control {
+  background-color: #fffaf4;
+  border-color: #d7b08f;
+  color: #4f3527;
+}
+
 .form-control:focus {
   outline: none;
-  border-color: #0d6efd;
-  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+  background-color: #fff;
+  border-color: #8f3b3b;
+  box-shadow: 0 0 0 0.2rem rgba(143, 59, 59, 0.25);
+}
+
+.address-item--company .form-control:focus {
+  border-color: #c98d74;
+  box-shadow: 0 0 0 0.2rem rgba(201, 141, 116, 0.25);
 }
 
 /**
@@ -988,23 +1051,80 @@ const formatDistance = (dist) => {
 .btn-success {
   background-color: #28a745;
   color: white;
-  border-color: #28a745;
+  border: 1px solid #000;
+  display: inline-flex;
+  align-items: center;
 }
 
 .btn-success:hover:not(:disabled) {
   background-color: #218838;
-  border-color: #1e7e34;
+  border-color: #000;
+}
+
+.save-btn-icon {
+  flex: 0 0 auto;
+}
+
+.save-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.btn-success:hover .save-btn-label,
+.btn-success:focus-visible .save-btn-label {
+  max-width: 8rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+
+.discard-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.discard-btn-icon {
+  flex: 0 0 auto;
+}
+
+.discard-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.discard-btn:hover .discard-btn-label,
+.discard-btn:focus-visible .discard-btn-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0.25rem;
 }
 
 .btn-secondary {
-  background-color: #6c757d;
-  color: white;
-  border-color: #6c757d;
+  background-color: #2f6fd1;
+  color: #fff;
+  border: 1px solid #dee2e6;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #5a6268;
-  border-color: #545b62;
+  background-color: #255bb0;
+  border-color: #dee2e6;
+}
+
+.btn-info {
+  background-color: #c98d74;
+  color: #fffaf6;
+  border-color: #c98d74;
+}
+
+.btn-info:hover:not(:disabled) {
+  background-color: #b67b63;
+  border-color: #ad725b;
 }
 
 .btn-warning {
@@ -1018,15 +1138,23 @@ const formatDistance = (dist) => {
   border-color: #d39e00;
 }
 
+.btn-warning.discard-btn {
+  border-color: #000;
+}
+
+.btn-warning.discard-btn:hover:not(:disabled) {
+  border-color: #000;
+}
+
 .btn-danger {
   background-color: #dc3545;
-  color: white;
-  border-color: #dc3545;
+  color: #fff;
+  border: 1px solid #dee2e6;
 }
 
 .btn-danger:hover:not(:disabled) {
   background-color: #c82333;
-  border-color: #bb2d3b;
+  border-color: #dee2e6;
 }
 
 .btn-outline-secondary {

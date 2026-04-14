@@ -173,7 +173,13 @@ const isCreatingAddress = computed(() => {
  * Jobs die zu dieser Firma gehören (gefiltert nach Namen + Filter)
  */
 const companiesJobs = computed(() => {
-  return props.jobsMap?.[props.company.id] || [];
+  const jobsForCompany = props.jobsMap?.[props.company.id] || [];
+
+  if (!store.state.filters?.jobStatus) {
+    return jobsForCompany;
+  }
+
+  return jobsForCompany.filter(job => job.status === store.state.filters.jobStatus);
 });
 
 /**
@@ -449,17 +455,17 @@ const handleReset = () => {
 
       <!-- Button zum neue Adresse erstellen (wenn nicht gerade eine erstellt wird) -->
       <div v-if="!isCreatingAddress" class="create-address-button">
-        <button
-          class="btn btn-sm btn-info"
-          @click.stop="handleStartCreateAddress"
-        >
-          + Neue Adresse für {{ company.name }}
-        </button>
+          <button
+            class="btn btn-sm btn-info company-address-create-btn"
+            @click.stop="handleStartCreateAddress"
+          >
+            + Neue Adresse für {{ company.name }}
+          </button>
       </div>
 
       <!-- Form zum neue Adresse erstellen (wenn aktiv) -->
       <AddressItem
-        v-show="isCreatingAddress"
+        v-if="isCreatingAddress"
         :key="`create-${company.id}`"
         :address="null"
         :parent-type="'company'"
@@ -540,8 +546,20 @@ const handleReset = () => {
  *   - jobs-section: Jobs (eingerückt)
  */
 
+.company-address-create-btn {
+  background-color: rgb(236, 200, 152);
+  color: #fffaf6;
+  border-color: rgb(236, 200, 152);
+}
+
+.company-address-create-btn:hover:not(:disabled) {
+  background-color: rgb(214, 145, 118);
+  border-color: rgb(173, 114, 91);
+}
+
 .company-tree {
   /* Root Container */
+ 
 }
 
 .addresses-section {

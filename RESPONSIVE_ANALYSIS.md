@@ -217,7 +217,7 @@ TimelineItem mit langen Datum/Links:
   width: 100%;
   max-width: 1600px !important;    ← Überschreibt Bootstrap Default (100%)
   margin-left: auto;
-  margin-right: auto;
+  margin-right: auto; 
 }
 ```
 

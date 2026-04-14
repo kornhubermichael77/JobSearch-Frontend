@@ -293,27 +293,29 @@ const getStatusClass = (status) => {
             :disabled="form.isSaving.value"
             title="Änderungen speichern"
           >
-            {{ form.isSaving.value ? '💾 Speichert...' : '💾 Speichern' }}
+            <span class="save-btn-icon">💾</span>
+            <span class="save-btn-label">{{ form.isSaving.value ? 'Speichert...' : 'Speichern' }}</span>
           </button>
           <button
-            class="btn btn-warning btn-sm"
+            class="btn btn-warning btn-sm discard-btn"
             @click="form.requestUndo()"
             :disabled="form.isSaving.value"
             title="Änderungen verwerfen"
           >
-            ↶ Verwerfen
+            <span class="discard-btn-icon">↶</span>
+            <span class="discard-btn-label">Verwerfen</span>
           </button>
         </div>
       </div>
 
       <!-- Action Buttons (nur wenn expandiert und nicht editMode) -->
-      <div v-if="isExpanded && props.job && !form.isEditMode.value" class="job-actions" @click.stop>
-        <button
-          class="btn btn-sm btn-secondary"
-          @click="safeStartEdit()"
-          title="Job bearbeiten"
-        >
-          ✏️
+        <div v-if="isExpanded && props.job && !form.isEditMode.value" class="job-actions" @click.stop>
+          <button
+            class="btn btn-sm btn-secondary job-edit-btn"
+            @click="safeStartEdit()"
+            title="Job bearbeiten"
+          >
+            ✏️
         </button>
         <button
           class="btn btn-sm btn-danger"
@@ -1178,8 +1180,9 @@ const getStatusClass = (status) => {
 .form-control:focus,
 .form-check-input:focus {
   outline: none;
-  border-color: #0d6efd;
-  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+  background-color: #fff;
+  border-color: #8f3b3b;
+  box-shadow: 0 0 0 0.2rem rgba(143, 59, 59, 0.25);
 }
 
 textarea.form-control {
@@ -1206,8 +1209,9 @@ textarea.form-control {
 
 .job-textarea:focus {
   outline: none;
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+  background-color: #fff;
+  border-color: #8f3b3b;
+  box-shadow: 0 0 0 0.25rem rgba(143, 59, 59, 0.25);
 }
 
 .form-section {
@@ -1259,12 +1263,58 @@ textarea.form-control {
 .btn-success {
   background-color: #198754;
   color: #fff;
-  border-color: #198754;
+  border: 1px solid #000;
+  display: inline-flex;
+  align-items: center;
 }
 
 .btn-success:hover:not(:disabled) {
   background-color: #157347;
-  border-color: #157347;
+  border-color: #000;
+}
+
+.save-btn-icon {
+  flex: 0 0 auto;
+}
+
+.save-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.btn-success:hover .save-btn-label,
+.btn-success:focus-visible .save-btn-label {
+  max-width: 8rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+
+.discard-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #000;
+}
+
+.discard-btn-icon {
+  flex: 0 0 auto;
+}
+
+.discard-btn-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 0.4s ease, opacity 0.4s ease, margin-left 0.4s ease;
+}
+
+.discard-btn:hover .discard-btn-label,
+.discard-btn:focus-visible .discard-btn-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0.25rem;
 }
 
 .btn-warning {
@@ -1281,23 +1331,23 @@ textarea.form-control {
 .btn-danger {
   background-color: #dc3545;
   color: #fff;
-  border-color: #dc3545;
+  border: 1px solid #dee2e6;
 }
 
 .btn-danger:hover:not(:disabled) {
   background-color: #c82333;
-  border-color: #c82333;
+  border-color: #dee2e6;
 }
 
 .btn-secondary {
-  background-color: #6c757d;
+  background-color: #2f6fd1;
   color: #fff;
-  border-color: #6c757d;
+  border: 1px solid #dee2e6;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #5c636a;
-  border-color: #5c636a;
+  background-color: #255bb0;
+  border-color: #dee2e6;
 }
 
 /**
