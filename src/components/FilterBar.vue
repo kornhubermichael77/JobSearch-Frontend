@@ -241,33 +241,6 @@ onUnmounted(() => {
   log.debug('[FilterBar] 🛑 Unmounted');
 });
 
-/**
- * Watcher: Beobachte allJobsForFilter auf Änderungen
- * (DEBUG: Zeige, wenn Daten geladen werden)
- */
-watch(() => props.allJobsForFilter, (newJobs) => {
-  log.debug('[FilterBar] 👁️ Watcher triggered: allJobsForFilter changed:', {
-    newCount: newJobs?.length || 0,
-    oldCount: 'N/A',
-    firstFewJobs: newJobs?.slice(0, 2).map(j => ({ id: j.id, text: j.text, companyId: j.companyId }))
-  });
-}, { deep: false });
-
-/**
- * Watcher: Beobachte Store Filters auf Änderungen
- * WICHTIG: Nutze jetzt store.state.filters statt props.filters!
- */
-watch(() => store.state.filters, (newFilters) => {
-  log.debug('[FilterBar] 👁️ Store Filter geändert (via Store Watcher):', {
-    companyId: newFilters?.companyId,
-    jobId: newFilters?.jobId,
-    jobStatus: newFilters?.jobStatus,
-    person: newFilters?.person,
-    type: newFilters?.type,
-    status: newFilters?.status,
-    fromDate: newFilters?.fromDate
-  });
-}, { deep: true });
 </script>
 
 <template>

@@ -355,7 +355,7 @@ const getStatusClass = (status) => {
       <div class="job-details-content">
         <!-- Beschreibung -->
         <fieldset v-if="props.job.text" class="details-fieldset">
-          <legend>📝 Beschreibung</legend>
+          <legend>📝 Beschreibung und Anforderungen</legend>
           <div class="fieldset-content">
             <p style="margin: 0; color: #212529; line-height: 1.5; white-space: pre-wrap;">{{ props.job.text }}</p>
           </div>
@@ -363,7 +363,7 @@ const getStatusClass = (status) => {
 
         <!-- Features -->
         <fieldset v-if="props.job.features" class="details-fieldset">
-          <legend>⭐ Features</legend>
+          <legend>⭐ Wir bieten:</legend>
           <div class="fieldset-content">
             <p style="margin: 0; color: #212529; line-height: 1.5; white-space: pre-wrap;">{{ props.job.features }}</p>
           </div>
@@ -476,7 +476,7 @@ const getStatusClass = (status) => {
 
         <!-- Beschreibung (Fullwidth) -->
         <div class="form-row form-row--fullwidth">
-          <label for="text" class="form-label">Beschreibung</label>
+          <label for="text" class="form-label">Beschreibung und Anforderungen</label>
           <textarea
             id="text"
             v-model="form.state.text"
@@ -488,7 +488,7 @@ const getStatusClass = (status) => {
 
         <!-- Features (Fullwidth) -->
         <div class="form-row form-row--fullwidth">
-          <label for="features" class="form-label">Features</label>
+          <label for="features" class="form-label">Wir bieten:</label>
           <textarea
             id="features"
             v-model="form.state.features"

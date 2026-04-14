@@ -165,11 +165,13 @@ const form = useForm({
 
 // Watcher: Re-sync form.state wenn props.address sich ändert
 // (z.B. wenn Adresse aus- und eingeblendet wird)
+// Kein Sync während aktiver Bearbeitung – verhindert Überschreiben laufender Edits
 watch(
   () => props.address,
   (newAddress) => {
+    if (form.isEditMode.value) return;
     if (newAddress && props.address) {
-      // Aktualisiere form.state mit neuen Props - immer, egal ob im editMode oder nicht
+      // Aktualisiere form.state mit neuen Props nur im View-Mode
       // Dies ist wichtig wenn Komponente neu gemountet wird nach Ausblenden
       log.debug('Props.address changed, syncing form.state from:', newAddress);
       
@@ -211,6 +213,13 @@ const decimalSeparator = getDecimalSeparator();
  * Computed Properties für direkten Zugriff auf form-Properties
  */
 const isEditMode = computed(() => form.isEditMode.value);
+
+// Reaktiver Hauptsitz-Status: form.state hat Priorität (reagiert sofort auf Änderungen im Edit-Mode)
+const isHeadquarter = computed(() => {
+  const hasFormState = form.state.street || form.state.postcode || form.state.city;
+  if (form.isEditMode.value || hasFormState) return !!form.state.headquarter;
+  return !!props.address?.headquarter;
+});
 
 // Normalisiere traveltime auf HH:MM wenn Edit-Mode aktiv wird
 // Backend liefert z.B. "1970-01-01T01:30:00" – type="time" braucht HH:MM
@@ -304,7 +313,9 @@ const formatDistance = (dist) => {
 
         <!-- Address Summary (collapsed view) -->
         <div class="address-summary">
-          <span class="address-text">{{ formatAddress() }}</span>
+          <span class="address-text">
+            <span v-if="isHeadquarter" title="Hauptsitz">[HQ] </span>{{ formatAddress() }}<template v-if="props.parentType === 'job' && (props.address?.traveltime || props.address?.distance != null)"> ({{ [props.address?.traveltime ? formatTraveltime(props.address.traveltime) : null, props.address?.distance != null ? formatDistance(props.address.distance) + ' km' : null].filter(Boolean).join(', ') }})</template>
+          </span>
         </div>
 
         <!-- Action Buttons (nur im expanded view und nur für Company-Adressen) -->

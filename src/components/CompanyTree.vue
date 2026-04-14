@@ -182,12 +182,15 @@ const companiesJobs = computed(() => {
  * Fallback zu companiesJobs.length wenn nicht vorhanden
  */
 const jobCountForDisplay = computed(() => {
-  // Bevorzuge Backend-Wert (vorhanden schon beim initialen GET)
+  // Wenn Jobs bereits geladen wurden, ist companiesJobs immer aktuell (auch nach Job-Erstellung)
+  if (props.jobsMap?.[props.company.id] !== undefined) {
+    return companiesJobs.value.length;
+  }
+  // Fallback: Backend-Wert aus initialem GET (Jobs noch nicht geladen)
   if (props.company?.jobCount !== undefined && props.company?.jobCount !== null) {
     return props.company.jobCount;
   }
-  // Fallback: Anzahl der aktuell geladenen Jobs
-  return companiesJobs.value.length;
+  return 0;
 });
 
 /**

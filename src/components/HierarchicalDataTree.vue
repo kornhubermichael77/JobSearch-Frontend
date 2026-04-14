@@ -466,21 +466,6 @@ watch(
 );
 
 /**
- * Watcher: Companies geladen
- * → Initialize expanded states
- */
-watch(
-  () => props.companies?.length,
-  (newLength) => {
-    if (newLength && newLength > 0 && store.state.expandedCompanies.size === 0) {
-      log.debug('✅ Companies geladen, initialize expanded states');
-      // Optional: Erste Company auto-expand?
-      // store.expandCompany(props.companies[0].id);
-    }
-  }
-);
-
-/**
  * Watcher: Job Filter gelöscht (auf "Alle Jobs" gesetzt)
  * → Alle aufgeklappten Jobs automatisch zuklappen
  * 

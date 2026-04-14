@@ -410,6 +410,11 @@ const isEditMode = computed(() => form.isEditMode.value);
   margin-bottom: 0.5rem;
 }
 
+.company-item--view {
+  background-color: #6e6e6f;
+  background-image: url('../assets/textures/floating-cogs.svg');
+}
+
 /* ============================================
    VIEW MODE: Company Header Styling
    ============================================ */
@@ -419,10 +424,7 @@ const isEditMode = computed(() => form.isEditMode.value);
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
   cursor: pointer;
-  transition: background 0.2s;
   flex-wrap: wrap;
   overflow: visible;
   width: 100%;
@@ -431,7 +433,6 @@ const isEditMode = computed(() => form.isEditMode.value);
 }
 
 .company-header:hover {
-  background: linear-gradient(135deg, #5568d3 0%, #6a3d91 100%);
 }
 
 /**

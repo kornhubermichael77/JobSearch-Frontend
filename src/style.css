@@ -91,6 +91,17 @@ button:focus-visible {
 }
 
 /* ============================================
+   PLACEHOLDER STYLES
+   ============================================ */
+
+input::placeholder,
+textarea::placeholder,
+select::placeholder {
+  color: #adb5bd !important;
+  opacity: 1;
+}
+
+/* ============================================
    ERROR HANDLING STYLES
    ============================================ */
 

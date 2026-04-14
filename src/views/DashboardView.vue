@@ -278,6 +278,9 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
+  background-color: #f8f9fa;
+  background-image: url('@/assets/textures/escheresque_ste.png');
+  background-repeat: repeat;
 }
 
 /**
@@ -324,7 +327,9 @@ onUnmounted(() => {
   width: 100%;          /* 🔒 CRITICAL: Full width so margin-auto centering works */
   flex: 1;
   padding: 2rem 1rem;
-  background: #f8f9fa;
+  background-color: #f8f9fa;
+  background-image: url('@/assets/textures/escheresque_ste.png');
+  background-repeat: repeat;
   max-width: 1600px;    /* 🔒 Maximum content width */
   margin-left: auto;    /* 🔒 Center horizontally */
   margin-right: auto;   /* 🔒 Center horizontally */
