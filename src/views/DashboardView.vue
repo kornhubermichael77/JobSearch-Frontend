@@ -19,19 +19,21 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth.js';
 import { useData } from '@/composables/useData.js';
+import { useAppStore } from '@/stores';
 import FilterBar from '@/components/FilterBar.vue';
 import HierarchicalDataTree from '@/components/HierarchicalDataTree.vue';
 import SkeletonCard from '@/components/SkeletonCard.vue';
 
 const router = useRouter();
 const { user, logout } = useAuth();
+const store = useAppStore();
 
 /**
  * ============================================
  * Filter Panel State
  * ============================================
  */
-const showFilters = ref(true); // Toggle Filter-Panel Sichtbarkeit
+const showFilters = ref(false); // Toggle Filter-Panel Sichtbarkeit
 
 // Messung der Header-Höhe für sticky filter-section
 const headerRef = ref(null);
@@ -129,17 +131,17 @@ const handleReset = async () => {
  * Timeline Filter Handlers (Filter auf Firma / Job setzen)
  */
 const handleTimelineFilterByCompany = async (companyId) => {
-  await setCompanyFilter(companyId);
+  const selectedJob = allJobsForFilter.value?.find(job => job.id === store.state.filters.jobId);
+
+  store.setFilter('companyId', companyId);
+
+  if (selectedJob && companyId && selectedJob.companyId !== companyId) {
+    store.setFilter('jobId', null);
+  }
 };
 
 const handleTimelineFilterByJob = async (jobId) => {
-  // Finde die Company des Jobs
-  const job = allJobsForFilter.value?.find(j => j.id === jobId);
-  if (job) {
-    // Setze zuerst die Company, dann den Job
-    await setCompanyFilter(job.companyId);
-    await setJobFilter(jobId);
-  }
+  store.setFilter('jobId', jobId);
 };
 
 /**

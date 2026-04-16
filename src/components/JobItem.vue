@@ -40,7 +40,15 @@ const props = defineProps({
   areCommunicationsExpanded: PropValidators.booleanOptional,
 });
 
-const emit = defineEmits(['toggle', 'update', 'delete', 'toggle-addresses', 'toggle-communications']);
+const emit = defineEmits([
+  'toggle',
+  'update',
+  'delete',
+  'toggle-addresses',
+  'toggle-communications',
+  'filter-by-job',
+  'filter-by-company',
+]);
 
 // 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
 const editorConflict = useEditorConflict();
@@ -260,6 +268,23 @@ const getStatusClass = (status) => {
           </span>
         </div>
 
+        <div v-if="mode === 'view' && props.job" class="job-header-filter-actions" @click.stop>
+          <button
+            class="btn btn-sm job-header-filter-btn"
+            @click="emit('filter-by-job', props.job.id)"
+            title="Jobfilter auf diesen Job setzen"
+          >
+            🔍 Job
+          </button>
+          <button
+            class="btn btn-sm job-header-filter-btn"
+            @click="emit('filter-by-company', props.companyId)"
+            title="Firmenfilter auf diese Firma setzen"
+          >
+            🔍 Firma
+          </button>
+        </div>
+
         <!-- RIGHT: Badges + Toggles (für Adresse und Kommunikationen) -->
         <div class="job-badges-section">
           <!-- Address Toggle Badge (immer sichtbar im View-Mode) -->
@@ -351,6 +376,7 @@ const getStatusClass = (status) => {
             {{ props.job.status }}
           </span>
         </div>
+
       </div>
 
       <!-- Beschreibung und Features (als Fieldsets) -->
@@ -592,7 +618,7 @@ const getStatusClass = (status) => {
       <!-- Undo Confirmation Modal -->
       <div v-if="form.showUndoConfirm.value" class="modal-overlay" @click="form.cancelUndo()">
         <div class="modal-dialog" @click.stop>
-          <div class="modal-content">
+          <div class="modal-content discard-modal-content">
             <h5 class="modal-title">
               {{ props.mode === 'create' ? 'Neuen Job verwerfen?' : 'Änderungen verwerfen?' }}
             </h5>
@@ -799,6 +825,33 @@ const getStatusClass = (status) => {
   flex-shrink: 0;
 }
 
+.job-header-filter-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.job-header-filter-btn {
+  min-width: 6.9rem;
+  height: 1.6rem;
+  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  background-color: #94c1ee;
+  color: #17344f;
+  border: 1px solid #94c1ee;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.job-header-filter-btn:hover:not(:disabled) {
+  background-color: #86b6e5;
+  color: #17344f;
+  border-color: #86b6e5;
+}
+
 .address-badge,
 .communications-badge {
   cursor: pointer;
@@ -806,6 +859,7 @@ const getStatusClass = (status) => {
   align-items: center;
   gap: 0.25rem;
   transition: background-color 0.2s, transform 0.2s;
+  min-height: 1.6rem;
 }
 
 .address-badge:hover,
@@ -851,6 +905,11 @@ const getStatusClass = (status) => {
  * Details Header: Status, Meta
  */
 .job-details-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
   margin-bottom: 1.5rem;
 }
 
@@ -1387,6 +1446,10 @@ textarea.form-control {
 
 .modal-content {
   padding: 1.5rem;
+}
+
+.discard-modal-content {
+  background-color: #f7f4ee;
 }
 
 .modal-title {

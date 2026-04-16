@@ -436,6 +436,7 @@ onUnmounted(() => {
   font-size: 0.875rem;
   border-radius: 4px;
   border: 1px solid #dee2e6;
+  background-color: #f1f3f5;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -485,7 +486,7 @@ onUnmounted(() => {
 }
 
 .filter-dropdown .dropdown-toggle {
-  background-color: #fff;
+  background-color: #f1f3f5;
   color: #212529;
   font-size: 0.875rem;
   padding: 0.375rem 0.75rem;

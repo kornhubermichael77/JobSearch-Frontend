@@ -30,6 +30,8 @@ import JobItem from './JobItem.vue';
 import { useAppStore } from '@/stores';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';
+import { jobApi } from '@/services/api.js';
 
 const log = createLogger('[CompanyTree]');
 
@@ -117,6 +119,7 @@ const emit = defineEmits([
  * - filter state
  */
 const store = useAppStore();
+const editorConflict = useEditorConflict();
 
 /**
  * Computed Properties
@@ -278,7 +281,10 @@ const handleToggleJobs = () => {
  * → Setze create mode
  */
 const handleStartCreateAddress = () => {
-  store.state.creatingAddressForCompanyId = props.company.id;
+  const elementId = `address-create-company-${props.company.id}`;
+  if (editorConflict.canStartEdit(elementId)) {
+    store.state.creatingAddressForCompanyId = props.company.id;
+  }
 };
 
 /**
@@ -286,6 +292,7 @@ const handleStartCreateAddress = () => {
  * → Beende create mode
  */
 const handleCancelCreateAddress = () => {
+  editorConflict.stopEdit(`address-create-company-${props.company.id}`);
   store.state.creatingAddressForCompanyId = null;
 };
 
@@ -363,10 +370,14 @@ const handleCreateJob = (companyId) => {
 };
 
 const handleStartCreateJob = () => {
-  store.startCreateJob(props.company.id);
+  const elementId = `job-create-${props.company.id}`;
+  if (editorConflict.canStartEdit(elementId)) {
+    store.startCreateJob(props.company.id);
+  }
 };
 
 const handleCancelCreateJob = () => {
+  editorConflict.stopEdit(`job-create-${props.company.id}`);
   store.cancelCreateJob();
 };
 
@@ -374,6 +385,32 @@ const handleJobCreated = (newJob) => {
   store.cancelCreateJob();
   // Jobs-Map wird beim nächsten Load aktualisiert
   emit('load-jobs', props.company.id);
+};
+
+const handleDeleteJob = async (jobId) => {
+  try {
+    await jobApi.delete(jobId);
+
+    const jobsForCompany = props.jobsMap?.[props.company.id];
+    if (Array.isArray(jobsForCompany)) {
+      const idx = jobsForCompany.findIndex(job => job.id === jobId);
+      if (idx !== -1) {
+        jobsForCompany.splice(idx, 1);
+      }
+    }
+
+    if (props.timelinesMap?.[jobId]) {
+      delete props.timelinesMap[jobId];
+    }
+
+    store.state.expandedJobs.delete(jobId);
+    store.state.expandedAddressListsByJobId.delete(jobId);
+    store.state.expandedCommunicationsListsByJobId.delete(jobId);
+
+    log.debug('Job gel?scht', { jobId, companyId: props.company.id });
+  } catch (err) {
+    log.error('Fehler beim L?schen des Jobs', { jobId, message: err.message });
+  }
 };
 
 const handleFilterByJob = (jobId) => {
@@ -500,8 +537,10 @@ const handleReset = () => {
           @load-timeline="handleLoadTimeline"
           @next-page="handleNextPage"
           @prev-page="handlePrevPage"
+          @delete-job="handleDeleteJob"
           @create-job="handleCreateJob"
           @filter-by-job="handleFilterByJob"
+          @filter-by-company="handleFilterByCompany"
           @create-communication="handleCreateCommunication"
         />
       </template>
@@ -548,15 +587,15 @@ const handleReset = () => {
 
 .address-new-choose-buttons,
 .company-address-create-btn {
-  background-color: rgb(233, 189, 163);
+  background-color: rgb(224, 152, 152);
   color: #000000;
-  border-color: rgb(233, 189, 163);
+  border-color: rgb(75, 75, 75);
 }
 
 .address-new-choose-buttons:hover:not(:disabled),
 .company-address-create-btn:hover:not(:disabled) {
-  background-color: rgb(219, 176, 151);
-  border-color: rgb(219, 176, 151);
+  background-color:rgb(224, 152, 152);
+  border-color: rgb(224, 152, 152);
 }
 
 .company-tree {
@@ -591,13 +630,14 @@ const handleReset = () => {
 .company-job-create-btn {
   background-color: #94c1ee;
   color: #17344f;
-  border-color: #94c1ee;
+  box-shadow: 0 0 0 0 transparent;
+  transition: all 0.2s ease;
 }
 
 .company-job-create-btn:hover:not(:disabled) {
-  background-color: #86b6e5;
+  background-color: #94c1ee !important;
   color: #17344f;
-  border-color: #86b6e5;
+  box-shadow: 0 0 0 1px #adb5bd;
 }
 
 .jobs-section {

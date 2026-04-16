@@ -62,13 +62,13 @@ const form = useForm({
 
   // Save callback
   onSave: async (formData, currentMode) => {
-    const payload = {
-      name: formData.name.trim(),
-      summary: formData.summary?.trim() || null,
-      url: formData.url?.trim() || null,
-      urlJobs: formData.urlJobs?.trim() || null,
-      mail: formData.mail?.trim() || null,
-      mailPerson: formData.mailPerson?.trim() || null,
+      const payload = {
+        name: formData.name.trim(),
+        summary: formData.summary ? formData.summary.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim() : null,
+        url: formData.url?.trim() || null,
+        urlJobs: formData.urlJobs?.trim() || null,
+        mail: formData.mail?.trim() || null,
+        mailPerson: formData.mailPerson?.trim() || null,
       tel: formData.tel?.trim() || null,
       telPerson: formData.telPerson?.trim() || null,
     };
@@ -345,7 +345,7 @@ const isEditMode = computed(() => form.isEditMode.value);
     <!-- Delete Confirmation Modal -->
     <div v-if="form.showDeleteConfirm.value" class="modal d-block" style="background: rgba(0, 0, 0, 0.5);">
       <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content discard-modal-content">
           <div class="modal-header">
             <h5 class="modal-title">🗑️ Firma löschen?</h5>
             <button type="button" class="btn-close" @click="form.cancelDelete()"></button>
@@ -495,6 +495,7 @@ const isEditMode = computed(() => form.isEditMode.value);
   margin: 0.25rem 0;
   color: rgba(255, 255, 255, 0.9);
   font-style: italic;
+  white-space: pre-wrap;
 }
 
 .company-meta {
@@ -818,6 +819,10 @@ const isEditMode = computed(() => form.isEditMode.value);
 .modal-content {
   border-radius: 0.375rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.discard-modal-content {
+  background-color: #f7f4ee;
 }
 
 .modal-header {

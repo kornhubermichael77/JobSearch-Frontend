@@ -44,13 +44,15 @@
  *    - JobTree: Sub-Komponente für Job-Level (lazy imported)
  */
 
-import { ref, computed, watch } from 'vue';
+import { computed, nextTick, watch } from 'vue';
 import CompanyItem from './CompanyItem.vue';
 import CompanyTree from './CompanyTree.vue';
 import { companyApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 import { useAppStore } from '@/stores';
+import { useEditorConflict } from '@/composables/useEditorConflict.js';
+import { scrollToElement } from '@/utils/scrollUtils.js';
 
 const log = createLogger('[HierarchicalDataTree]');
 
@@ -60,6 +62,9 @@ const log = createLogger('[HierarchicalDataTree]');
  * ============================================
  */
 const store = useAppStore();
+const editorConflict = useEditorConflict();
+let filterResyncTimeout = null;
+const FILTER_RESYNC_DELAY_MS = 180;
 
 /**
  * ============================================
@@ -160,8 +165,11 @@ const emit = defineEmits([
  * → Starte Create Mode durch Store
  */
 const handleStartCreateCompany = () => {
-  store.state.creatingCompanyId = true;
-  log.debug('🟢 START Create Company Mode');
+  const elementId = 'company-create';
+  if (editorConflict.canStartEdit(elementId)) {
+    store.state.creatingCompanyId = true;
+    log.debug('🟢 START Create Company Mode');
+  }
 };
 
 /**
@@ -169,6 +177,7 @@ const handleStartCreateCompany = () => {
  * → Beende Create Mode
  */
 const handleCancelCreateCompany = () => {
+  editorConflict.stopEdit('company-create');
   store.state.creatingCompanyId = null;
   log.debug('🔴 CANCEL Create Company Mode');
 };
@@ -299,6 +308,10 @@ const getJobsForCompany = (companyId) => {
   return props.jobsMap?.[companyId] || [];
 };
 
+const hasReliableStatusData = (jobs) => {
+  return Array.isArray(jobs) && jobs.some(job => job?.status !== undefined && job?.status !== null && job?.status !== '');
+};
+
 const syncJobsListVisibilityWithFilters = () => {
   const hasJobFilter = !!store.state.filters?.jobId || !!store.state.filters?.jobStatus;
 
@@ -309,18 +322,57 @@ const syncJobsListVisibilityWithFilters = () => {
   const visibleCompanyIds = new Set((visibleCompanies.value || []).map(company => company.id));
 
   visibleCompanyIds.forEach((companyId) => {
-    const matchingJobs = getJobsForCompany(companyId).filter(doesJobMatchActiveFilters);
+    const loadedJobs = props.jobsMap?.[companyId];
+    const candidateJobs = Array.isArray(loadedJobs) && loadedJobs.length > 0
+      ? loadedJobs
+      : getJobsForCompany(companyId);
+    const matchingJobs = (candidateJobs || []).filter(doesJobMatchActiveFilters);
+    const statusNeedsReliableData = !!store.state.filters?.jobStatus;
+    const statusDataIsReliable = !statusNeedsReliableData || hasReliableStatusData(candidateJobs);
 
     if (matchingJobs.length > 0) {
+      store.collapseCompany(companyId);
       store.showJobsList(companyId);
 
       if (!props.jobsMap?.[companyId] && !props.loadingJobsMap?.[companyId]) {
         emit('load-jobs', companyId);
       }
+    } else if (statusNeedsReliableData && !statusDataIsReliable) {
+      if (!props.jobsMap?.[companyId] && !props.loadingJobsMap?.[companyId]) {
+        emit('load-jobs', companyId);
+      }
     } else {
+      store.collapseCompany(companyId);
       store.state.expandedJobsListsByCompanyId.delete(companyId);
     }
   });
+};
+
+const getFilteredJob = (jobId) => {
+  if (!jobId) return null;
+  return (props.allJobsForFilter || []).find(job => job.id === jobId) || null;
+};
+
+const scrollToFilteredJob = async (jobId, attempt = 0) => {
+  if (!jobId) return;
+
+  await nextTick();
+
+  const jobElement = document.querySelector(`[data-job-id="${jobId}"]`);
+  if (jobElement) {
+    scrollToElement(jobElement);
+    log.debug('🎯 Zum gefilterten Job gescrollt', { jobId, attempt });
+    return;
+  }
+
+  if (attempt >= 8) {
+    log.debug('⚠️ Gefilterten Job im DOM nicht gefunden - Scroll abgebrochen', { jobId });
+    return;
+  }
+
+  window.setTimeout(() => {
+    scrollToFilteredJob(jobId, attempt + 1);
+  }, 120);
 };
 
 /**
@@ -344,9 +396,33 @@ const syncJobsListVisibilityWithFilters = () => {
  * 2️⃣ companyId + jobId: Firma + Job auto-expandieren + scroll
  * 3️⃣ Nur jobId: Firma suchen → auto-expandieren + scroll
  */
+const runFilterSync = (jobId) => {
+  syncJobsListVisibilityWithFilters();
+
+  if (jobId) {
+    const filteredJob = getFilteredJob(jobId);
+
+    if (filteredJob?.companyId) {
+      store.showJobsList(filteredJob.companyId);
+
+      if (!props.jobsMap?.[filteredJob.companyId] && !props.loadingJobsMap?.[filteredJob.companyId]) {
+        emit('load-jobs', filteredJob.companyId);
+      }
+    }
+
+    scrollToFilteredJob(jobId);
+  }
+};
+
 watch(
-  [() => store.state.filters?.companyId, () => store.state.filters?.jobId, () => store.state.filters?.jobStatus, () => props.allJobsForFilter?.length],
-  ([newCompanyId, newJobId, newStatus]) => {
+  [
+    () => store.state.filters?.companyId,
+    () => store.state.filters?.jobId,
+    () => store.state.filters?.jobStatus,
+    () => props.allJobsForFilter?.length,
+    () => Object.entries(props.jobsMap || {}).map(([companyId, jobs]) => `${companyId}:${jobs?.length || 0}`).join('|'),
+  ],
+  async ([newCompanyId, newJobId, newStatus]) => {
       // 🚪 EXIT: Kein Filter gesetzt
       if (!newCompanyId && !newJobId && !newStatus) return;
 
@@ -363,7 +439,28 @@ watch(
       return;
     }
 
-    syncJobsListVisibilityWithFilters();
+    if (filterResyncTimeout) {
+      window.clearTimeout(filterResyncTimeout);
+      filterResyncTimeout = null;
+    }
+
+    if (newJobId || newStatus) {
+      store.state.expandedCompanies.clear();
+      store.state.expandedJobsListsByCompanyId.clear();
+      store.state.expandedJobs.clear();
+      store.state.expandedAddressListsByCompanyId.clear();
+      store.state.expandedAddressListsByJobId.clear();
+      store.state.expandedAddresses.clear();
+      store.state.expandedCommunicationsListsByJobId.clear();
+      await nextTick();
+      filterResyncTimeout = window.setTimeout(() => {
+        runFilterSync(newJobId);
+        filterResyncTimeout = null;
+      }, FILTER_RESYNC_DELAY_MS);
+      return;
+    }
+
+    runFilterSync(newJobId);
   },
   { immediate: true }
 );
@@ -446,6 +543,7 @@ watch(
         @edit-company="handleCompanyEdit"
         @delete-company="handleCompanyDelete"
         @create-job="emit('create-job', $event)"
+        @filter-by-company="emit('filter-by-company', $event)"
         @filter-by-job="emit('filter-by-job', $event)"
         @create-communication="emit('create-communication', $event)"
         @reset="store.resetFilters()"

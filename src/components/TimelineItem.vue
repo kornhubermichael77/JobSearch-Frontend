@@ -106,17 +106,36 @@ const formData = reactive({
  * Type-spezifische Icons und Farben
  */
 const typeConfig = {
-  PHONE: { icon: '📞', color: 'primary', label: 'Telefon', bgColor: '#d4edff' },
-  MAIL: { icon: '✉️', color: 'info', label: 'E-Mail', bgColor: '#fff4e6' },
-  WEBFORM: { icon: '🌐', color: 'success', label: 'Web-Formular', bgColor: '#e8f5e9' },
-  TALK: { icon: '👥', color: 'warning', label: 'Gespräch', bgColor: '#fff8e1' },
-  TRIAL: { icon: '🧪', color: 'secondary', label: 'Test', bgColor: '#f3e5f5' },
-  INTERVIEW: { icon: '👔', color: 'danger', label: 'Interview', bgColor: '#ffebee' },
+  PHONE: { icon: '📞', color: 'primary', label: 'Telefonat', bgColor: '#e8f5e9' },
+  MAIL: { icon: '✉️', color: 'info', label: 'E-Mail', bgColor: '#e8f5e9' },
+  WEBFORM: { icon: '🌐', color: 'success', label: 'Web-Bewerbung', bgColor: '#e8f5e9' },
+  TALK: { icon: '👥', color: 'warning', label: 'Gespräch', bgColor: '#e8f5e9' },
+  TRIAL: { icon: '🧪', color: 'secondary', label: 'Praktikum/Schnuppern', bgColor: '#e8f5e9' },
+  INTERVIEW: { icon: '👔', color: 'danger', label: 'Job-Interview', bgColor: '#e8f5e9' },
 };
 
 const config = computed(() => {
   const type = props.mode === 'edit' ? props.communication?.type : props.communicationType;
   return typeConfig[type] || typeConfig.PHONE;
+});
+
+const createModeTitle = computed(() => {
+  switch (props.communicationType) {
+    case 'PHONE':
+      return 'Neues Telefonat';
+    case 'MAIL':
+      return 'Neue E-Mail';
+    case 'WEBFORM':
+      return 'Web-Formular';
+    case 'INTERVIEW':
+      return 'Job-Interview';
+    case 'TRIAL':
+      return 'Praktikum/Schnuppern';
+    case 'TALK':
+      return 'Neues Gespr\u00e4ch';
+    default:
+      return `Neue ${config.value.label}`;
+  }
 });
 
 /**
@@ -444,7 +463,7 @@ const shouldShowField = (fieldName) => {
         <template v-else-if="props.mode === 'create'">
           <strong>
             <span class="type-icon">{{ config.icon }}</span>
-            ➕ Neue {{ config.label }}
+            {{ createModeTitle }}
           </strong>
           <span class="text-muted ms-2" v-if="!isEditMode">
             (Klicken zum bearbeiten)
@@ -490,16 +509,16 @@ const shouldShowField = (fieldName) => {
           title="Speichern"
         >
           <span v-if="isSaving" class="spinner-border spinner-border-sm me-2"></span>
-          <span v-else class="save-btn-icon">✅</span>
+          <span v-else class="save-btn-icon">💾</span>
           <span class="save-btn-label">{{ isSaving ? 'Speichert...' : 'Speichern' }}</span>
         </button>
         <button
-          class="btn btn-sm btn-secondary discard-btn"
+          class="btn btn-sm btn-warning discard-btn"
           @click.stop="requestUndo"
           :disabled="isSaving"
           title="Änderungen verwerfen"
         >
-          <span class="discard-btn-icon">↩️</span>
+          <span class="discard-btn-icon">↶</span>
           <span class="discard-btn-label">Verwerfen</span>
         </button>
       </div>
@@ -740,7 +759,7 @@ const shouldShowField = (fieldName) => {
   <!-- Undo Confirmation Modal -->
   <div v-if="showUndoConfirm" class="modal-backdrop">
     <div class="confirmation-modal">
-      <div class="modal-content">
+      <div class="modal-content discard-modal-content">
         <h5>Änderungen verwerfen?</h5>
         <p>Alle vorgenommenen Änderungen werden verworfen und die ursprünglichen Daten wiederhergestellt.</p>
         <div class="modal-buttons">
@@ -748,7 +767,7 @@ const shouldShowField = (fieldName) => {
             Ja, verwerfen
           </button>
           <button class="btn btn-sm btn-secondary" @click="cancelUndo">
-            Nein, bearbeiten weiter
+            Nein, weiter bearbeiten
           </button>
         </div>
       </div>
@@ -792,9 +811,16 @@ const shouldShowField = (fieldName) => {
 }
 
 .btn-success {
+  background-color: #198754;
+  color: #fff;
   display: inline-flex;
   align-items: center;
   border: 1px solid #000;
+}
+
+.btn-success:hover:not(:disabled) {
+  background-color: #157347;
+  border-color: #000;
 }
 
 .save-btn-icon {
@@ -841,6 +867,17 @@ const shouldShowField = (fieldName) => {
   margin-left: 0.25rem;
 }
 
+.btn-warning {
+  background-color: #ffc107;
+  color: #000;
+  border-color: #ffc107;
+}
+
+.btn-warning:hover:not(:disabled) {
+  background-color: #ffb800;
+  border-color: #ffb800;
+}
+
 .timeline-item:hover {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
@@ -855,14 +892,14 @@ const shouldShowField = (fieldName) => {
   padding: 0.75rem;
   cursor: pointer;
   transition: background 0.2s;
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.95);
   width: 100%;
   min-width: 0;
   /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .timeline-header:hover {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .toggle-btn {
@@ -1082,6 +1119,10 @@ const shouldShowField = (fieldName) => {
   border-radius: 8px;
   padding: 1.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.discard-modal-content {
+  background: #f7f4ee;
 }
 
 .modal-content h5 {

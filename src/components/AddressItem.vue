@@ -521,7 +521,7 @@ const formatDistance = (dist) => {
     <!-- Discard Confirmation Modal (außerhalb isEditMode) -->
     <div v-if="form.showUndoConfirm.value" class="modal-overlay" @click="form.cancelUndo()">
       <div class="modal-dialog" @click.stop>
-        <div class="modal-content">
+        <div class="modal-content discard-modal-content">
           <h5 class="modal-title">
             {{ props.mode === 'create' ? 'Neue Adresse verwerfen?' : 'Änderungen verwerfen?' }}
           </h5>
@@ -582,27 +582,27 @@ const formatDistance = (dist) => {
  * Address Item Container
  */
 .address-item {
-  border: 1px solid #b8aea8;
+  border: 1px solid #cecece;
   border-radius: 0.375rem;
   margin-bottom: 0;
-  background-color: #f1ddd0;
+  background-color: #505050;
   transition: all 0.2s ease;
 }
 
 .address-item:hover {
-  border-color: #9c928c;
-  background-color: #f4e4d8;
+  border-color: rgb(236, 182, 182);
+  background-color: transparent;
 }
 
 /**
  * Parent-type specific styling
  */
 .address-item--company {
-  border-color: #a79f99;
+  border-color: #000000;
 }
 
 .address-item--job {
-  border-left: 1px solid #b8aea8;
+  border-left: 1px solid #000000;
 }
 
 /**
@@ -616,8 +616,9 @@ const formatDistance = (dist) => {
   user-select: none;
   position: relative;
   overflow: hidden;
-  background-color: rgb(233, 189, 163);
+  background-color: rgb(224, 152, 152);
   border-radius: 0.375rem;
+  border: 1px solid #000;
 }
 
 .address-header::before {
@@ -630,27 +631,25 @@ const formatDistance = (dist) => {
   background-repeat: no-repeat;
   -webkit-mask-image: linear-gradient(
     to left,
-    rgba(0, 0, 0, 1) 10px,
-    rgba(0, 0, 0, 0.85) 100px,
-    rgba(0, 0, 0, 0.4) 150px,
-    rgba(0, 0, 0, 0) 190px
+    rgba(0, 0, 0, 0.5) 0px,
+    rgba(0, 0, 0, 0.15) 80px,
+    rgba(0, 0, 0, 0) 180px
   );
   mask-image: linear-gradient(
     to left,
-    rgba(0, 0, 0, 1) 10px,
-    rgba(0, 0, 0, 0.85) 100px,
-    rgba(0, 0, 0, 0.4) 150px,
-    rgba(0, 0, 0, 0) 190px
+    rgba(0, 0, 0, 0.5) 0px,
+    rgba(0, 0, 0, 0.15) 80px,
+    rgba(0, 0, 0, 0) 180px
   );
   pointer-events: none;
 }
 
 .address-header.edit-mode {
-  background-color: rgb(233, 189, 163);
+  background-color:  rgb(224, 152, 152);
 }
 
 .address-item--company .address-header.edit-mode {
-  background-color: rgb(233, 189, 163);
+  background-color:  rgb(224, 152, 152);
 }
 
 .header-view {
@@ -742,9 +741,9 @@ const formatDistance = (dist) => {
  */
 .address-details {
   padding: 1rem;
-  background-color: #f3ddd0;
+  background-color:  rgb(236, 182, 182);
   border-radius: 0.375rem;
-  border: 0px solid #b8aea8;
+  border: 0;
 }
 
 .detail-row {
@@ -757,12 +756,12 @@ const formatDistance = (dist) => {
 .detail-label {
   flex: 0 0 150px;
   font-weight: 600;
-  color: #495057;
+  color: #9e9e9e;
 }
 
 .detail-value {
   flex: 1;
-  color: #3a2c25;
+  color: #222222;
   word-break: break-word;
 }
 
@@ -802,9 +801,9 @@ const formatDistance = (dist) => {
 
 .address-details .form-row-flex.detail-view-flex .form-field-group .detail-value {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #9e9892;
+  border: 1px solid #727272;
   border-radius: 0.375rem;
-  background-color: #f3ddd0;
+  background-color:  rgb(236, 182, 182);
   min-height: 2rem;
   display: flex;
   align-items: center;
@@ -815,14 +814,13 @@ const formatDistance = (dist) => {
  */
 .address-form {
   padding: 1rem;
-  background-color: #efded2;
+  background-color:  rgb(236, 182, 182);
   border-radius: 0.375rem;
-  border: 1px solid #b8aea8;
+  border: 1px solid #797979;
 }
 
 .address-item--company .address-form {
-  background-color: #ead5c7;
-  border-top: 1px solid #a89589;
+  background-color:  rgb(236, 182, 182);
 }
 
 .address-item--company .address-form .form-label-combined,
@@ -887,21 +885,21 @@ const formatDistance = (dist) => {
 }
 
 .address-item--company .form-control {
-  background-color: #f4e7de;
-  border-color: #9e9892;
-  color: #4d3930;
+  background-color:  rgb(255, 231, 231);
+  border-color: #494949;
+  color: #25201d;
 }
 
 .form-control:focus {
   outline: none;
-  background-color: #fff;
-  border-color: #8f3b3b;
-  box-shadow: 0 0 0 0.2rem rgba(143, 59, 59, 0.25);
+  background-color:  rgb(255, 251, 251);
+  border-color:  rgb(214, 158, 158);
+  box-shadow: 0 0 0 0.2rem  rgb(214, 158, 158);
 }
 
 .address-item--company .form-control:focus {
-  border-color: #9f6b54;
-  box-shadow: 0 0 0 0.2rem rgba(159, 107, 84, 0.22);
+  border-color: rgb(88, 88, 88);
+  box-shadow: 0 0 0 0.2rem  rgb(196, 145, 145);
 }
 
 /**
@@ -1202,6 +1200,10 @@ const formatDistance = (dist) => {
 
 .modal-content {
   padding: 1.5rem;
+}
+
+.discard-modal-content {
+  background-color: #f7f4ee;
 }
 
 .modal-title {

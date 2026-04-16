@@ -1,39 +1,15 @@
-<script setup>
+﻿<script setup>
 /**
  * ============================================
  * CommunicationsList.vue
  * ============================================
- * 
- * WAS MACHT DIESE KOMPONENTE?
- * Diese Komponente zeigt eine Liste von Kommunikationen (Mails, Anrufe, etc.) 
- * für einen Job an. Sie iteriert durch alle Kommunikationen und zeigt für jede 
- * ein TimelineItem an. Sie verwaltet auch die Expand/Collapse States für 
- * einzelne Kommunikationen.
- * 
- * WANN WIRD SIE EINGESETZT?
- * - Innerhalb eines expandierten Jobs
- * - Nach der TimelineFilterPanel (shows filtered results)
- * - Mit Pagination (Next/Prev Buttons wenn mehrere Seiten)
- * - Loading State wenn noch am Daten laden
- * 
- * PROPS:
- * - communications: Object[] - Array von Kommunikationen zum Anzeigen
- * - isLoading: Boolean - Zeigt Loading Spinner wenn true
- * - currentPage: Number - Aktuelle Seite der Pagination
- * - totalPages: Number - Gesamte Pagtes (from Backend)
- * - communicationStatuses: String[] - Verfügbare Status für Editing
- * 
- * EMIT:
- * - next-page: User klickt "Nächste" Button
- * - prev-page: User klickt "Vorherige" Button
- * - update: Wenn Kommunikation bearbeitet wurde
- * - delete: Wenn Kommunikation gelöscht wurde
  */
 
-import { ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import TimelineItem from './TimelineItem.vue';
 import { createLogger } from '@/utils/logger.js';
-import { useEditorConflict } from '@/composables/useEditorConflict.js';  // 🔒 Single-edit: Blockieren wenn anderes Element editiert wird
+import { useEditorConflict } from '@/composables/useEditorConflict.js';
+import { COMMUNICATION_TYPES } from '@/constants';
 
 const log = createLogger('[CommunicationsList]');
 
@@ -54,6 +30,10 @@ const props = defineProps({
     type: Number,
     default: 1,
   },
+  communicationTypes: {
+    type: Array,
+    default: () => [],
+  },
   communicationStatuses: {
     type: Array,
     default: () => [],
@@ -66,20 +46,33 @@ const props = defineProps({
 
 const emit = defineEmits(['next-page', 'prev-page', 'update', 'delete', 'create']);
 
-// 🔒 SINGLE-EDIT LOGIC: Editor Conflict Management
 const editorConflict = useEditorConflict();
-
-/**
- * Konstruiere eindeutige Editor-ID für das Create-Form
- * Format: "communication-create-{jobId}" da wir nur 1 Create-Form pro Job haben
- */
 const createElementId = `communication-create-${props.jobId}`;
 
-/**
- * State für Expand/Collapse einzelner Kommunikationen
- */
 const expandedCommunications = ref(new Set());
 const creatingCommunicationMode = ref(false);
+const creatingCommunicationType = ref(null);
+const showCreateDropdown = ref(false);
+const createDropdownRef = ref(null);
+
+const communicationTypeOptions = computed(() => {
+  return props.communicationTypes.map(typeValue => {
+    const typeConfig = COMMUNICATION_TYPES[typeValue];
+    if (typeConfig) {
+      return {
+        value: typeValue,
+        label: typeConfig.label,
+        icon: typeConfig.icon,
+      };
+    }
+
+    return {
+      value: typeValue,
+      label: typeValue,
+      icon: '+',
+    };
+  });
+});
 
 const toggleCommunication = (commId) => {
   if (expandedCommunications.value.has(commId)) {
@@ -89,47 +82,56 @@ const toggleCommunication = (commId) => {
   }
 };
 
-const handleStartCreate = () => {
-  // 🔒 PRÜFUNG: Darf neue Kommunikation erstellt werden?
+const handleStartCreate = (type) => {
   if (editorConflict.canStartEdit(createElementId)) {
-    creatingCommunicationMode.value = true;  // ✅ OK - Create-Mode aktivieren
+    creatingCommunicationType.value = type;
+    creatingCommunicationMode.value = true;
+    showCreateDropdown.value = false;
   }
-  // ❌ Wenn nicht: useEditorConflict zeigt Notification
 };
 
 const handleCancelCreate = () => {
   creatingCommunicationMode.value = false;
-  // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Cancel
+  creatingCommunicationType.value = null;
   editorConflict.stopEdit(createElementId);
 };
 
 const handleCommunicationCreated = (newCommunication) => {
   creatingCommunicationMode.value = false;
-  // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach erfolgreichem Create
+  creatingCommunicationType.value = null;
   editorConflict.stopEdit(createElementId);
   emit('create', newCommunication);
   log.debug('Neue Kommunikation erstellt:', newCommunication);
 };
 
-/**
- * Pagination Helpers
- */
+const handleClickOutside = (event) => {
+  if (createDropdownRef.value && !createDropdownRef.value.contains(event.target)) {
+    showCreateDropdown.value = false;
+  }
+};
+
 const canGoPrev = () => props.currentPage > 0;
 const canGoNext = () => props.currentPage < props.totalPages - 1;
+
+onMounted(() => {
+  document.addEventListener('click', handleClickOutside);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside);
+});
 </script>
 
 <template>
   <div class="communications-list">
-    <!-- Loading State -->
     <div v-if="isLoading" class="text-center py-3">
       <span class="spinner-border spinner-border-sm me-2"></span>
       Lade Kommunikationen...
     </div>
 
-    <!-- Communications Items -->
     <div v-else-if="communications.length > 0" class="communications-container">
       <TimelineItem
-        v-for="(comm, idx) in communications"
+        v-for="comm in communications"
         :key="comm.id"
         :communication="comm"
         :is-expanded="expandedCommunications.has(comm.id)"
@@ -142,17 +144,16 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
       />
     </div>
 
-    <!-- Empty State -->
     <div v-else class="empty-state">
       <p class="text-muted">Keine Kommunikationen gefunden</p>
     </div>
 
-    <!-- Create Communication Form (wenn aktiv) -->
     <div v-if="creatingCommunicationMode" class="create-communication-container">
       <TimelineItem
         :communication="null"
         :is-expanded="true"
         :job-id="jobId"
+        :communication-type="creatingCommunicationType"
         :communication-statuses="communicationStatuses"
         mode="create"
         @update="handleCommunicationCreated"
@@ -160,17 +161,30 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
       />
     </div>
 
-    <!-- Create Button (nur wenn nicht gerade eine erstellt wird) -->
-    <div v-else class="create-communication-button mt-2">
+    <div v-else ref="createDropdownRef" class="create-communication-button mt-2">
+      <div class="dropdown create-communication-dropdown">
         <button
-          class="btn btn-sm btn-info communication-create-btn"
-          @click="handleStartCreate"
+          class="btn btn-sm btn-info dropdown-toggle communication-create-btn"
+          type="button"
+          @click="showCreateDropdown = !showCreateDropdown"
+          :aria-expanded="showCreateDropdown"
         >
-          ➕ Neue Kommunikation erstellen
+          + Neue Kommunikation
         </button>
+        <ul class="dropdown-menu" :class="{ show: showCreateDropdown }">
+          <li v-for="type in communicationTypeOptions" :key="type.value">
+            <button
+              type="button"
+              class="dropdown-item"
+              @click="handleStartCreate(type.value)"
+            >
+              {{ type.icon }} {{ type.label }}
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
 
-    <!-- Pagination Controls -->
     <div v-if="totalPages > 1" class="pagination-controls mt-2">
       <button
         class="btn btn-sm btn-outline-secondary"
@@ -199,14 +213,53 @@ const canGoNext = () => props.currentPage < props.totalPages - 1;
 }
 
 .communication-create-btn {
-  background-color: #c98d74;
-  color: #fffaf6;
-  border-color: #c98d74;
+  background-color: #8e949b;
+  color: #ffffff;
+  border-color: #8e949b;
 }
 
 .communication-create-btn:hover:not(:disabled) {
-  background-color: #b67b63;
-  border-color: #ad725b;
+  background-color: #7d838a;
+  border-color: #757b81;
+}
+
+.create-communication-dropdown {
+  position: relative;
+  display: inline-block;
+  z-index: 1100;
+}
+
+.create-communication-dropdown .dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1101;
+  min-width: 14rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0;
+  border: 1px solid #c98d74;
+  border-radius: 0.375rem;
+  background-color: #f7f4ee;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.create-communication-dropdown .dropdown-menu.show {
+  display: block;
+}
+
+.create-communication-dropdown .dropdown-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #3f3029;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+}
+
+.create-communication-dropdown .dropdown-item:hover,
+.create-communication-dropdown .dropdown-item:focus {
+  background-color: #ead9d0;
 }
 
 .communications-container {

@@ -88,7 +88,9 @@ const emit = defineEmits([
   'next-page',                // Pagination User klickt Next
   'prev-page',                // Pagination User klickt Prev
   'create-job',               // Neuen Job erstellen (Button in JobItem)
+  'delete-job',               // Job loeschen
   'filter-by-job',            // Nach Job filtern (Klick auf Filter)
+  'filter-by-company',        // Nach Firma filtern (Klick auf Filter)
   'create-communication',     // Kommunikation erstellen (Button in JobTimeline)
 ]);
 
@@ -137,6 +139,19 @@ const isAddressShown = computed(() => {
  */
 const isTimelineShown = computed(() => {
   return store.getters.isCommunicationsListShown(props.job.id);
+});
+
+/**
+ * Kommunikationsanzahl fuer Badge:
+ * - bevorzuge geladene Timeline-Daten, damit Create/Delete sofort sichtbar sind
+ * - fallback auf Backend-Wert am Job
+ */
+const communicationsCount = computed(() => {
+  const timeline = props.timelinesMap?.[props.job.id];
+  if (timeline && Array.isArray(timeline.content)) {
+    return timeline.content.length;
+  }
+  return props.job.communicationCount || 0;
 });
 
 /**
@@ -206,8 +221,8 @@ const handleCommunicationUpdate = (updatedCommunication) => {
  * → Leite an CompanyTree weiter um aus jobs-Array zu entfernen
  */
 const handleDeleteJob = () => {
-  // CompanyTree wird den Job aus dem Array entfernen
-  log.debug('🗑️ Job gelöscht', { jobId: props.job.id, companyId: props.company.id });
+  emit('delete-job', props.job.id);
+  log.debug('Job Delete an CompanyTree weitergeleitet', { jobId: props.job.id, companyId: props.company.id });
 };
 
 /**
@@ -324,7 +339,7 @@ const handleRemoveAddress = async () => {
       :mode="'view'"
       :job-statuses="jobStatuses"
       :has-address="hasJobAddress"
-      :communications-count="job.communicationCount || 0"
+      :communications-count="communicationsCount"
       :are-addresses-expanded="isAddressShown"
       :are-communications-expanded="isTimelineShown"
       @toggle="handleToggleJob"
@@ -332,6 +347,8 @@ const handleRemoveAddress = async () => {
       @delete="handleDeleteJob"
       @toggle-addresses="handleToggleAddresses"
       @toggle-communications="handleToggleCommunications"
+      @filter-by-job="emit('filter-by-job', $event)"
+      @filter-by-company="emit('filter-by-company', $event)"
     />
 
     <!-- ============================================
@@ -438,21 +455,22 @@ const handleRemoveAddress = async () => {
 
 .address-new-choose-buttons,
 .job-address-assign-btn {
-  background-color: rgb(233, 189, 163);
+  background-color: rgb(224, 152, 152);
   color: #000000;
-  border-color: rgb(233, 189, 163);
+  border-color: rgb(75, 75, 75);
 }
 
 .address-new-choose-buttons:hover:not(:disabled),
 .job-address-assign-btn:hover:not(:disabled) {
-  background-color: rgb(219, 176, 151);
-  border-color: rgb(219, 176, 151);
+  background-color: rgb(224, 152, 152);
+  border-color: rgb(224, 152, 152);
 }
 
 .job-tree {
   /* Root container für einen Job */
   width: 100%;            /* 🔒 CRITICAL: Prevent children from expanding container */
   min-width: 0;           /* 🔒 CRITICAL: Allow shrinking children below natural size */
+  
 }
 
 .job-address-section {
@@ -465,7 +483,7 @@ const handleRemoveAddress = async () => {
   margin-bottom: 0.5rem;
   margin-left: 1rem;      /* 🔒 20px → 1rem */
   padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
-  border-left: 2px solid #e0e0e0;
+  border-left: 2px solid #ddd;
   padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
   min-width: 0;
   overflow: visible;      /* Dropdown muss über nachfolgende Elemente ragen können */
@@ -497,10 +515,10 @@ const handleRemoveAddress = async () => {
   z-index: 1000;
   display: none;
   width: 100%;
-  border: 1px solid #dee2e6;
+  border: 1px solid rgb(224, 152, 152);
   border-radius: 0.375rem;
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-  background-color: white;
+  background-color: rgb(224, 152, 152);
   min-width: auto;
 }
 
@@ -514,6 +532,24 @@ const handleRemoveAddress = async () => {
   padding: 0.5rem 0.75rem;
   white-space: normal;
   word-wrap: break-word;
+  background-color: rgb(224, 152, 152);
+  color: #000000;
+}
+
+.assign-address-dropdown .dropdown-item:hover,
+.assign-address-dropdown .dropdown-item:focus {
+  background-color: rgb(232, 170, 170);
+  color: #000000;
+}
+
+.assign-address-dropdown .dropdown-item-text {
+  background-color: rgb(224, 152, 152);
+  color: #000000;
+  padding: 0.5rem 0.75rem;
+}
+
+.assign-address-dropdown .dropdown-divider {
+  border-top-color: rgba(0, 0, 0, 0.2);
 }
 
 .timeline-section {
@@ -523,10 +559,11 @@ const handleRemoveAddress = async () => {
    * Sie managed selbst ihre Filterung und Pagination
    */
   margin-left: 1rem;      /* 🔒 20px → 1rem */
+  margin-bottom: 0.5rem;
   padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #e0e0e0;
   padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 </style>

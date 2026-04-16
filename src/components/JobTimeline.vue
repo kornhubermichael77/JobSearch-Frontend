@@ -139,6 +139,18 @@ const handlePrevPage = () => {
     emit('load-page', prevPage);
   }
 };
+
+const handleCreateCommunication = (newCommunication) => {
+  if (!props.timelineData) {
+    return;
+  }
+
+  if (!Array.isArray(props.timelineData.content)) {
+    props.timelineData.content = [];
+  }
+
+  props.timelineData.content.unshift(newCommunication);
+};
 </script>
 
 <template>
@@ -159,10 +171,12 @@ const handlePrevPage = () => {
       :is-loading="isLoading"
       :current-page="timelineData?.currentPage || 0"
       :total-pages="totalPages"
+      :communication-types="communicationTypes"
       :communication-statuses="communicationStatuses"
       :job-id="jobId"
       @next-page="handleNextPage"
       @prev-page="handlePrevPage"
+      @create="handleCreateCommunication"
       @update="$emit('update', $event)"
       @delete="$emit('delete', $event)"
     />

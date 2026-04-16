@@ -99,7 +99,7 @@ const hasActiveFilter = computed(() => {
         @change="setFilter('person', $event.target.value)"
         title="Nach Person filtern"
       >
-        <option value="">{{ FILTER_LABELS.person.icon }} {{ FILTER_LABELS.person.placeholder }}</option>
+        <option value="">{{ FILTER_LABELS.person.icon }} Alle Personen</option>
         <option v-for="person in availablePeople" :key="person" :value="person">
           {{ person }}
         </option>
@@ -147,10 +147,9 @@ const hasActiveFilter = computed(() => {
         v-if="hasActiveFilter"
         class="btn btn-sm btn-outline-secondary"
         @click="$emit('reset-filters')"
-        title="Alle Filter löschen"
+        title="Alle Filter zur&uuml;cksetzen"
       >
-        🔄 Löschen
-      </button>
+        &#x1F504; Zur&uuml;cksetzen</button>
     </div>
   </div>
 </template>

@@ -20,38 +20,38 @@
  * - label: Deutsche Beschreibung (für UI)
  * - icon: Unicode-Emoji (für visuelle Info)
  * 
- * Beispiel: COMMUNICATION_TYPES.MAIL.label → "Email"
+ * Beispiel: COMMUNICATION_TYPES.MAIL.label → "E-Mail"
  */
 export const COMMUNICATION_TYPES = {
   MAIL: {
     value: 'MAIL',
-    label: 'Email',
-    icon: '📧',
+    label: 'E-Mail',
+    icon: '✉️',
   },
   PHONE: {
     value: 'PHONE',
-    label: 'Telefon',
+    label: 'Telefonat',
     icon: '📞',
   },
   TALK: {
     value: 'TALK',
     label: 'Gespräch',
-    icon: '💬',
+    icon: '👥',
   },
   TRIAL: {
     value: 'TRIAL',
-    label: 'Probearbeit',
-    icon: '🔬',
+    label: 'Praktikum/Schnuppern',
+    icon: '🧪',
   },
   INTERVIEW: {
     value: 'INTERVIEW',
-    label: 'Interview',
-    icon: '💼',
+    label: 'Job-Interview',
+    icon: '👔',
   },
   WEBFORM: {
     value: 'WEBFORM',
-    label: 'Web Formular',
-    icon: '📝',
+    label: 'Web-Bewerbung',
+    icon: '🌐',
   },
 };
 
