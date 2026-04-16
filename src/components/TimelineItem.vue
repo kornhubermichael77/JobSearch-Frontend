@@ -785,7 +785,7 @@ const shouldShowField = (fieldName) => {
 
 .timeline-item {
   border-radius: 6px;
-  border: 1px solid #ddd;
+  border: 1px solid #7e7e7e;
   overflow: hidden;
   transition: box-shadow 0.2s;
   margin-bottom: 0.5rem;

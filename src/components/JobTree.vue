@@ -367,7 +367,7 @@ const handleRemoveAddress = async () => {
       <div class="assign-address-dropdown">
         <div class="dropdown">
             <button
-              class="btn btn-sm btn-info dropdown-toggle job-address-assign-btn"
+              class="btn btn-sm btn-info dropdown-toggle job-address-assign-btn address-new-choose-buttons"
               type="button"
               @click="showAddressDropdown = !showAddressDropdown"
               :aria-expanded="showAddressDropdown"
@@ -436,15 +436,17 @@ const handleRemoveAddress = async () => {
  *   - timeline-section: Timeline (eingerückt)
  */
 
+.address-new-choose-buttons,
 .job-address-assign-btn {
-  background-color: #c98d74;
-  color: #fffaf6;
-  border-color: #c98d74;
+  background-color: rgb(233, 189, 163);
+  color: #000000;
+  border-color: rgb(233, 189, 163);
 }
 
+.address-new-choose-buttons:hover:not(:disabled),
 .job-address-assign-btn:hover:not(:disabled) {
-  background-color: #b67b63;
-  border-color: #ad725b;
+  background-color: rgb(219, 176, 151);
+  border-color: rgb(219, 176, 151);
 }
 
 .job-tree {
@@ -459,11 +461,12 @@ const handleRemoveAddress = async () => {
    * Nur die Adresse wird hier angezeigt,
    * nicht in komplettem "expanded" Mode
    */
+  margin-top: -0.5rem;
+  margin-bottom: 0.5rem;
   margin-left: 1rem;      /* 🔒 20px → 1rem */
   padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #e0e0e0;
   padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
-  background-color: #fafafa;
   min-width: 0;
   overflow: visible;      /* Dropdown muss über nachfolgende Elemente ragen können */
 }

@@ -456,7 +456,7 @@ const handleReset = () => {
       <!-- Button zum neue Adresse erstellen (wenn nicht gerade eine erstellt wird) -->
       <div v-if="!isCreatingAddress" class="create-address-button">
           <button
-            class="btn btn-sm btn-info company-address-create-btn"
+            class="btn btn-sm btn-info company-address-create-btn address-new-choose-buttons"
             @click.stop="handleStartCreateAddress"
           >
             + Neue Adresse für {{ company.name }}
@@ -512,8 +512,8 @@ const handleReset = () => {
       </div>
 
       <!-- + Job Button -->
-      <div v-if="store.state.creatingJobForCompanyId !== company.id" class="mt-2 text-center">
-        <button class="btn btn-sm btn-outline-success" @click="handleStartCreateJob">
+      <div v-if="store.state.creatingJobForCompanyId !== company.id" class="mt-2 create-job-button">
+        <button class="btn btn-sm btn-outline-success company-job-create-btn" @click="handleStartCreateJob">
           ➕ Neuen Job bei {{ company.name }}
         </button>
       </div>
@@ -546,15 +546,17 @@ const handleReset = () => {
  *   - jobs-section: Jobs (eingerückt)
  */
 
+.address-new-choose-buttons,
 .company-address-create-btn {
-  background-color: rgb(236, 200, 152);
-  color: #fffaf6;
-  border-color: rgb(236, 200, 152);
+  background-color: rgb(233, 189, 163);
+  color: #000000;
+  border-color: rgb(233, 189, 163);
 }
 
+.address-new-choose-buttons:hover:not(:disabled),
 .company-address-create-btn:hover:not(:disabled) {
-  background-color: rgb(214, 145, 118);
-  border-color: rgb(173, 114, 91);
+  background-color: rgb(219, 176, 151);
+  border-color: rgb(219, 176, 151);
 }
 
 .company-tree {
@@ -580,6 +582,22 @@ const handleReset = () => {
 .create-address-button {
   margin: 0.5rem 0;   /* 🔒 8px → 0.5rem */
   padding: 0.25rem 0; /* 🔒 4px → 0.25rem */
+}
+
+.create-job-button {
+  text-align: left;
+}
+
+.company-job-create-btn {
+  background-color: #94c1ee;
+  color: #17344f;
+  border-color: #94c1ee;
+}
+
+.company-job-create-btn:hover:not(:disabled) {
+  background-color: #86b6e5;
+  color: #17344f;
+  border-color: #86b6e5;
 }
 
 .jobs-section {

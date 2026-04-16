@@ -111,23 +111,23 @@ const isEditMode = computed(() => form.isEditMode.value);
 <template>
   <div ref="formRef" class="company-item-editor" :class="`company-item--${mode}`">
     <!-- View Mode: Company Header (aus HierarchicalDataTree verschoben) -->
-    <div v-if="mode === 'view' && props.company" class="company-header" :class="{ expanded: isExpanded }">
+    <div v-if="mode === 'view' && props.company" class="company-header" :class="{ expanded: isExpanded }" @click="$emit('toggle')">
       <!-- LEFT: Toggle Button + Actions (nur Actions im expanded) -->
       <div class="company-header-left">
-        <button
-          class="toggle-btn"
-          :aria-expanded="isExpanded"
-          @click="$emit('toggle')"
-          title="Expand/Collapse"
-        >
-          {{ isExpanded ? '▼' : '▶' }}
-        </button>
+          <button
+            class="toggle-btn"
+            :aria-expanded="isExpanded"
+            @click.stop="$emit('toggle')"
+            title="Expand/Collapse"
+          >
+            {{ isExpanded ? '▼' : '▶' }}
+          </button>
 
-        <!-- Action Buttons (nur im expanded) -->
-        <div v-if="isExpanded" class="company-actions">
-            <button 
-              class="btn btn-sm btn-outline-primary company-edit-btn" 
-              title="Bearbeiten"
+          <!-- Action Buttons (nur im expanded) -->
+          <div v-if="isExpanded" class="company-actions" @click.stop>
+              <button 
+                class="btn btn-sm btn-outline-primary company-edit-btn" 
+                title="Bearbeiten"
               @click="$emit('edit-request')"
             >
               ✏️
@@ -184,24 +184,24 @@ const isEditMode = computed(() => form.isEditMode.value);
       <!-- RIGHT: Badges + Toggles -->
       <div class="company-badges-section">
         <!-- Address Toggle Badge (immer sichtbar im View-Mode) -->
-        <span
-          v-if="mode === 'view'"
-          :class="['badge', 'bg-light', 'text-dark', 'address-badge', { 'expanded': areAddressesExpanded }]"
-          @click="emit('toggle-addresses')"
-          title="Klick zum Adressen ein-/ausblenden"
-        >
-          📍 {{ company.addresses?.length || 0 }} <span class="toggle-icon">▼</span>
-        </span>
+          <span
+            v-if="mode === 'view'"
+            :class="['badge', 'bg-light', 'text-dark', 'address-badge', { 'expanded': areAddressesExpanded }]"
+            @click.stop="emit('toggle-addresses')"
+            title="Klick zum Adressen ein-/ausblenden"
+          >
+            📍 {{ company.addresses?.length || 0 }} <span class="toggle-icon">▼</span>
+          </span>
 
         <!-- Jobs Toggle Badge (immer sichtbar im View-Mode) -->
-        <span
-          v-if="mode === 'view'"
-          :class="['badge', 'bg-light', 'text-dark', 'job-badge', { 'expanded': areJobsExpanded }]"
-          @click="emit('toggle-jobs')"
-          title="Klick zum Jobs ein-/ausblenden"
-        >
-          💼 {{ jobCount }} <span class="toggle-icon">▼</span>
-        </span>
+          <span
+            v-if="mode === 'view'"
+            :class="['badge', 'bg-light', 'text-dark', 'job-badge', { 'expanded': areJobsExpanded }]"
+            @click.stop="emit('toggle-jobs')"
+            title="Klick zum Jobs ein-/ausblenden"
+          >
+            💼 {{ jobCount }} <span class="toggle-icon">▼</span>
+          </span>
       </div>
     </div>
 
@@ -407,11 +407,11 @@ const isEditMode = computed(() => form.isEditMode.value);
 .company-item-editor {
   padding: 1rem;
   background: #f8f9fa;
-  border: 1px solid #dee2e6;
+  border: 1px solid #a5a4a4;
   border-radius: 0.375rem;
   margin-bottom: 0.5rem;
+  background-color: #838282;
   background-image: url('../assets/textures/floating-cogs.svg');
-  background-color: #6e6e6f;
 }
 
 .company-item--view {

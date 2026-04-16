@@ -424,6 +424,31 @@ const getStatusClass = (status) => {
         {{ form.errorMessage.value }}
       </div>
 
+      <!-- Top Fullwidth Fields -->
+      <div class="job-form-top-fields">
+        <div class="form-row form-row--fullwidth">
+          <label for="text" class="form-label">Beschreibung und Anforderungen</label>
+          <textarea
+            id="text"
+            v-model="form.state.text"
+            class="job-textarea"
+            rows="4"
+            placeholder="Jobausschreibung, Anforderungen, etc."
+          ></textarea>
+        </div>
+
+        <div class="form-row form-row--fullwidth">
+          <label for="features" class="form-label">Wir bieten:</label>
+          <textarea
+            id="features"
+            v-model="form.state.features"
+            class="job-textarea"
+            rows="3"
+            placeholder="Besondere Anforderungen oder Features"
+          ></textarea>
+        </div>
+      </div>
+
       <!-- Form Fields -->
       <div class="form-container">
         <!-- Status (erforderlich) -->
@@ -474,30 +499,6 @@ const getStatusClass = (status) => {
             type="date"
             class="form-control"
           />
-        </div>
-
-        <!-- Beschreibung (Fullwidth) -->
-        <div class="form-row form-row--fullwidth">
-          <label for="text" class="form-label">Beschreibung und Anforderungen</label>
-          <textarea
-            id="text"
-            v-model="form.state.text"
-            class="job-textarea"
-            rows="4"
-            placeholder="Jobausschreibung, Anforderungen, etc."
-          ></textarea>
-        </div>
-
-        <!-- Features (Fullwidth) -->
-        <div class="form-row form-row--fullwidth">
-          <label for="features" class="form-label">Wir bieten:</label>
-          <textarea
-            id="features"
-            v-model="form.state.features"
-            class="job-textarea"
-            rows="3"
-            placeholder="Besondere Anforderungen oder Features"
-          ></textarea>
         </div>
 
         <!-- Kontakt Section -->
@@ -656,16 +657,16 @@ const getStatusClass = (status) => {
  * Job Item Container
  */
 .job-item {
-  border: 1px solid #dee2e6;
+  border: 1px solid #0e2b47;
   border-radius: 0.375rem;
   margin-bottom: 0.5rem;
-  background-color: #fafbfc;
+  background-color: #94c1ee;
   transition: all 0.2s ease;
 }
 
 .job-item:hover {
   border-color: #adb5bd;
-  background-color: #f8f9fa;
+  background-color: #bbdbfc;
 }
 
 .job-item--create {
@@ -682,14 +683,15 @@ const getStatusClass = (status) => {
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   user-select: none;
-  border-bottom: 1px solid #dee2e6;
+  border-radius: 0.375rem;
   width: 100%;
+  background-color: #94c1ee;
   min-width: 0;
   /* 🔒 Flex-Children respektieren diese Breite */
 }
 
 .job-header.edit-mode {
-  background-color: #fff;
+  background-color: #94c1ee;
   justify-content: flex-end;
 }
 
@@ -837,8 +839,9 @@ const getStatusClass = (status) => {
  */
 .job-details {
   padding: 1.5rem;
-  background-color: #fff;
-  border-top: 1px solid #dee2e6;
+  background-color: rgba(187, 208, 231, 0.671);
+  border-top: 0px solid #dee2e6;
+  border-radius: 0.375rem;
   width: 100%;
   min-width: 0;
   /* 🔒 Flex-Children respektieren diese Breite */
@@ -958,10 +961,10 @@ const getStatusClass = (status) => {
  * Fieldsets für Kontakt & Arbeitsplatz
  */
 .details-fieldset {
-  border: 1px solid #dee2e6;
+  border: 1px solid #80a5cc;
   border-radius: 0.375rem;
   padding: 1rem;
-  background-color: #f8f9fa;
+  background-color: rgb(181, 208, 235);
   margin-bottom: 1rem;
 }
 
@@ -1063,8 +1066,16 @@ const getStatusClass = (status) => {
  */
 .job-form {
   padding: 1.5rem;
-  background-color: #fff;
+  background-color: rgba(187, 208, 231, 0.671);
   border-top: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+}
+
+.job-form-top-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
 }
 
 .form-container {

@@ -385,7 +385,7 @@ onUnmounted(() => {
 .dashboard-content {
   width: 100%;          /* 🔒 CRITICAL: Full width so margin-auto centering works */
   flex: 1;
-  padding: 2rem 1rem;
+  padding: 0 1rem 1rem;
   background-color: #f8f9fa;
   background-image: url('@/assets/textures/escheresque_ste.png');
   background-repeat: repeat;
@@ -421,7 +421,7 @@ onUnmounted(() => {
   }
 
   .dashboard-content {
-    padding: 0.5rem;
+    padding: 0 0.5rem 0.5rem;
   }
 }
 
@@ -436,7 +436,7 @@ onUnmounted(() => {
   }
 
   .dashboard-content {
-    padding: 0.75rem;
+    padding: 0 0.75rem 0.75rem;
   }
 }
 
@@ -452,7 +452,7 @@ onUnmounted(() => {
   }
 
   .dashboard-content {
-    padding: 1rem 0;
+    padding: 0 0 1rem;
   }
 }
 
@@ -467,7 +467,7 @@ onUnmounted(() => {
   }
 
   .dashboard-content {
-    padding: 1.5rem 0.75rem;
+    padding: 0 0.75rem 1.5rem;
   }
 }
 
@@ -482,7 +482,7 @@ onUnmounted(() => {
   }
 
   .dashboard-content {
-    padding: 2rem 1rem;
+    padding: 0 1rem 2rem;
   }
 }
 </style>

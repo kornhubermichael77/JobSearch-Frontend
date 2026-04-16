@@ -172,8 +172,8 @@ const handlePrevPage = () => {
 <style scoped>
 .job-timeline {
   padding: 1rem;
-  background: #fafbfc;
-  border-left: 3px solid #667eea;
+  background: #d4d0d0;
+  border-left: 0px solid #667eea;
   border-radius: 4px;
 }
 </style>

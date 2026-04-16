@@ -159,6 +159,7 @@ const hasActiveFilter = computed(() => {
 .timeline-filter-panel {
   background: #f8f9fa;
   border-radius: 4px;
+  border: 1px solid rgb(122, 122, 122);
   padding: 0.75rem;
   margin-bottom: 1rem;
 }

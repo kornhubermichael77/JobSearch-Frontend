@@ -300,12 +300,12 @@ const formatDistance = (dist) => {
   <!-- Address Item Container -->
   <div ref="formRef" class="address-item" :class="`address-item--${parentType}`">
     <!-- Header (View mode: Toggle + Summary | Edit mode: Action Buttons) -->
-    <div class="address-header" :class="{ 'edit-mode': form.isEditMode.value }">
-      <!-- View Mode: Toggle + Summary + Actions -->
-      <div class="header-view" v-if="!form.isEditMode.value">
-        <button
-          class="toggle-btn"
-          :aria-expanded="isExpanded"
+      <div class="address-header" :class="{ 'edit-mode': form.isEditMode.value }">
+        <!-- View Mode: Toggle + Summary + Actions -->
+        <div class="header-view" v-if="!form.isEditMode.value" @click="emit('toggle')">
+          <button
+            class="toggle-btn"
+            :aria-expanded="isExpanded"
           @click.stop="emit('toggle')"
         >
           {{ isExpanded ? '▼' : '▶' }}
@@ -582,27 +582,27 @@ const formatDistance = (dist) => {
  * Address Item Container
  */
 .address-item {
-  border: 1px solid #dee2e6;
+  border: 1px solid #b8aea8;
   border-radius: 0.375rem;
   margin-bottom: 0;
-  background-color: #fafbfc;
+  background-color: #f1ddd0;
   transition: all 0.2s ease;
 }
 
 .address-item:hover {
-  border-color: #adb5bd;
-  background-color: #f8f9fa;
+  border-color: #9c928c;
+  background-color: #f4e4d8;
 }
 
 /**
  * Parent-type specific styling
  */
 .address-item--company {
-  border: 1px solid #ffffff;  /* Company */
+  border-color: #a79f99;
 }
 
 .address-item--job {
-  border-left: 4px solid #6f42c1;  /* Job purple */
+  border-left: 1px solid #b8aea8;
 }
 
 /**
@@ -614,10 +614,9 @@ const formatDistance = (dist) => {
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   user-select: none;
-  border-bottom: 1px solid #dee2e6;
   position: relative;
   overflow: hidden;
-  background-color: rgb(255, 221, 176);
+  background-color: rgb(233, 189, 163);
   border-radius: 0.375rem;
 }
 
@@ -647,11 +646,11 @@ const formatDistance = (dist) => {
 }
 
 .address-header.edit-mode {
-  background-color: #fff;
+  background-color: rgb(233, 189, 163);
 }
 
 .address-item--company .address-header.edit-mode {
-  background-color: rgb(255, 221, 176);
+  background-color: rgb(233, 189, 163);
 }
 
 .header-view {
@@ -682,7 +681,7 @@ const formatDistance = (dist) => {
 .toggle-btn {
   background: none;
   border: none;
-  color: #6c757d;
+  color: #70564a;
   font-size: 0.875rem;
   cursor: pointer;
   padding: 0;
@@ -692,7 +691,7 @@ const formatDistance = (dist) => {
 }
 
 .toggle-btn:hover {
-  color: #495057;
+  color: #513e35;
 }
 
 /**
@@ -707,12 +706,12 @@ const formatDistance = (dist) => {
 
 .address-text {
   font-weight: 500;
-  color: #212529;
+  color: #382923;
 }
 
 .address-text-muted {
   font-style: italic;
-  color: #6c757d;
+  color: #7f6a60;
 }
 
 /**
@@ -743,8 +742,9 @@ const formatDistance = (dist) => {
  */
 .address-details {
   padding: 1rem;
-  background-color: rgb(236, 200, 152);
+  background-color: #f3ddd0;
   border-radius: 0.375rem;
+  border: 0px solid #b8aea8;
 }
 
 .detail-row {
@@ -762,7 +762,7 @@ const formatDistance = (dist) => {
 
 .detail-value {
   flex: 1;
-  color: #212529;
+  color: #3a2c25;
   word-break: break-word;
 }
 
@@ -802,9 +802,9 @@ const formatDistance = (dist) => {
 
 .address-details .form-row-flex.detail-view-flex .form-field-group .detail-value {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #e9ecef;
+  border: 1px solid #9e9892;
   border-radius: 0.375rem;
-  background-color: #ECC898;
+  background-color: #f3ddd0;
   min-height: 2rem;
   display: flex;
   align-items: center;
@@ -815,18 +815,20 @@ const formatDistance = (dist) => {
  */
 .address-form {
   padding: 1rem;
-  background-color: #fff;
+  background-color: #efded2;
+  border-radius: 0.375rem;
+  border: 1px solid #b8aea8;
 }
 
 .address-item--company .address-form {
-  background-color: #fff1dc;
-  border-top: 1px solid rgba(165, 107, 70, 0.18);
+  background-color: #ead5c7;
+  border-top: 1px solid #a89589;
 }
 
 .address-item--company .address-form .form-label-combined,
 .address-item--company .address-form .detail-value,
 .address-item--company .header-edit {
-  color: #6f4a35;
+  color: #60473d;
 }
 
 .form-container {
@@ -859,7 +861,7 @@ const formatDistance = (dist) => {
   min-width: 120px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #495057;
+  color: #5b4a42;
   margin: 0;
 }
 
@@ -878,16 +880,16 @@ const formatDistance = (dist) => {
  */
 .form-control {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #dee2e6;
+  border: 1px solid #a79f99;
   border-radius: 0.375rem;
   font-size: 0.875rem;
   transition: border-color 0.2s;
 }
 
 .address-item--company .form-control {
-  background-color: #fffaf4;
-  border-color: #d7b08f;
-  color: #4f3527;
+  background-color: #f4e7de;
+  border-color: #9e9892;
+  color: #4d3930;
 }
 
 .form-control:focus {
@@ -898,8 +900,8 @@ const formatDistance = (dist) => {
 }
 
 .address-item--company .form-control:focus {
-  border-color: #c98d74;
-  box-shadow: 0 0 0 0.2rem rgba(201, 141, 116, 0.25);
+  border-color: #9f6b54;
+  box-shadow: 0 0 0 0.2rem rgba(159, 107, 84, 0.22);
 }
 
 /**
@@ -1000,7 +1002,7 @@ const formatDistance = (dist) => {
   margin: 0;
   font-weight: normal;
   font-size: 0.875rem;
-  color: #495057;
+  color: #5b4a42;
 }
 
 /**
@@ -1014,9 +1016,9 @@ const formatDistance = (dist) => {
 }
 
 .alert-danger {
-  background-color: #f8d7da;
-  color: #721c24;
-  border: 1px solid #f5c6cb;
+  background-color: #f3e3de;
+  color: #7b4137;
+  border: 1px solid #ba9d95;
 }
 
 /**
@@ -1117,14 +1119,14 @@ const formatDistance = (dist) => {
 }
 
 .btn-info {
-  background-color: #c98d74;
+  background-color: #d7a88f;
   color: #fffaf6;
-  border-color: #c98d74;
+  border-color: #9d938c;
 }
 
 .btn-info:hover:not(:disabled) {
-  background-color: #b67b63;
-  border-color: #ad725b;
+  background-color: #c58f73;
+  border-color: #8f857e;
 }
 
 .btn-warning {
@@ -1159,12 +1161,12 @@ const formatDistance = (dist) => {
 
 .btn-outline-secondary {
   background-color: transparent;
-  color: #6c757d;
-  border-color: #6c757d;
+  color: #715f56;
+  border-color: #8e8782;
 }
 
 .btn-outline-secondary:hover:not(:disabled) {
-  background-color: #6c757d;
+  background-color: #8d6c5d;
   color: white;
 }
 
@@ -1190,11 +1192,12 @@ const formatDistance = (dist) => {
 }
 
 .modal-dialog {
-  background-color: white;
+  background-color: #f5e7de;
   border-radius: 0.375rem;
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   max-width: 500px;
   width: 90%;
+  border: 1px solid #9f9791;
 }
 
 .modal-content {
@@ -1203,7 +1206,7 @@ const formatDistance = (dist) => {
 
 .modal-title {
   font-weight: 600;
-  color: #212529;
+  color: #4f3a31;
   margin-bottom: 1rem;
 }
 
