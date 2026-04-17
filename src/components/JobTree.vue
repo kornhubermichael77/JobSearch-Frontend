@@ -479,10 +479,10 @@ const handleRemoveAddress = async () => {
    * Nur die Adresse wird hier angezeigt,
    * nicht in komplettem "expanded" Mode
    */
-  margin-top: -0.5rem;
-  margin-bottom: 0.5rem;
+  margin-top: 0;
+  margin-bottom: 0;
   margin-left: 1rem;      /* 🔒 20px → 1rem */
-  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
+  padding: 8px 0px;
   border-left: 2px solid #ddd;
   padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
   min-width: 0;
@@ -558,6 +558,7 @@ const handleRemoveAddress = async () => {
    * Die JobTimeline Komponente wird hier renderiert
    * Sie managed selbst ihre Filterung und Pagination
    */
+  margin-top: 0px;
   margin-left: 1rem;      /* 🔒 20px → 1rem */
   margin-bottom: 0.5rem;
   padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */

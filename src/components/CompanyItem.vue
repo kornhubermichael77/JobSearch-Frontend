@@ -452,9 +452,10 @@ const isEditMode = computed(() => form.isEditMode.value);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-shrink: 0;
   order: 1;
+  align-self: flex-start;
 }
 
 .toggle-btn {
@@ -494,7 +495,6 @@ const isEditMode = computed(() => form.isEditMode.value);
   font-weight: 500;
   margin: 0.25rem 0;
   color: rgba(255, 255, 255, 0.9);
-  font-style: italic;
   white-space: pre-wrap;
 }
 
@@ -554,6 +554,11 @@ const isEditMode = computed(() => form.isEditMode.value);
   flex-wrap: wrap;
 }
 
+.company-details .company-person:nth-child(2),
+.company-details .company-person:nth-child(3) {
+  padding-left: 8px;
+}
+
 .company-person strong {
   color: rgba(255, 255, 255, 0.95);
   white-space: nowrap;
@@ -583,6 +588,7 @@ const isEditMode = computed(() => form.isEditMode.value);
   flex-shrink: 0;
   order: 3;
   min-width: max-content;
+  align-self: flex-start;
 }
 
 .address-badge {

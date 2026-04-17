@@ -700,6 +700,11 @@ const getStatusClass = (status) => {
   border-color: #0d6efd;
 }
 
+.job-item--view {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
 /**
  * Header
  */
@@ -749,6 +754,7 @@ const getStatusClass = (status) => {
   min-width: 1.5rem;
   text-align: center;
   transition: color 0.2s;
+  align-self: flex-start;
 }
 
 .toggle-btn:hover {
