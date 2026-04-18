@@ -106,6 +106,20 @@ const filteredCommunications = computed(() => {
   return filtered;
 });
 
+const availablePeopleForTimeline = computed(() => {
+  if (!Array.isArray(props.timelineData?.content)) return [];
+
+  const people = new Set();
+
+  props.timelineData.content.forEach((communication) => {
+    if (communication?.person) {
+      people.add(communication.person);
+    }
+  });
+
+  return Array.from(people).sort((a, b) => a.localeCompare(b, 'de'));
+});
+
 /**
  * Pagination Info
  */
@@ -158,7 +172,7 @@ const handleCreateCommunication = (newCommunication) => {
     <!-- Filter Panel -->
     <TimelineFilterPanel
       :communication-filters="timelineFilters"
-      :available-people="availablePeople"
+      :available-people="availablePeopleForTimeline"
       :communication-types="communicationTypes"
       :communication-statuses="communicationStatuses"
       @update:filters="handleFilterChange"

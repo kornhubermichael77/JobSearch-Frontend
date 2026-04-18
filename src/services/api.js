@@ -135,7 +135,9 @@ export const authApi = {
     const params = new URLSearchParams();
     params.append('username', username);
     params.append('password', password);
-    params.append('rememberMe', rememberMe);
+    if (rememberMe) {
+      params.append('rememberMe', 'true');
+    }
     return axiosInstance.post('/auth/login', params, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });

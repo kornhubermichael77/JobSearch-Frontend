@@ -23,6 +23,7 @@ const { login, register, forgotPassword, resetPassword, loading, error } = useAu
 const activeTab = ref('login'); // 'login', 'register', oder 'reset'
 const username = ref('');
 const password = ref('');
+const rememberMe = ref(false);
 const email = ref('');
 const confirmPassword = ref('');
 
@@ -74,7 +75,7 @@ const handleLogin = async () => {
   if (!validateLoginForm()) return;
 
   try {
-    await login(username.value, password.value);
+    await login(username.value, password.value, rememberMe.value);
     // Erfolg → zu Dashboard navigieren
     router.push('/dashboard');
   } catch (err) {
@@ -158,6 +159,7 @@ const switchTab = (tab) => {
   if (tab === 'login') {
     username.value = '';
     password.value = '';
+    rememberMe.value = false;
     email.value = '';
     confirmPassword.value = '';
     resetEmail.value = '';
@@ -167,6 +169,7 @@ const switchTab = (tab) => {
   } else if (tab === 'register') {
     username.value = '';
     password.value = '';
+    rememberMe.value = false;
     email.value = '';
     confirmPassword.value = '';
   } else if (tab === 'reset') {
@@ -241,6 +244,7 @@ const handleResetPassword = async () => {
     resetEmail.value = '';
     username.value = '';
     password.value = '';
+    rememberMe.value = false;
     email.value = '';
     confirmPassword.value = '';
     validationErrors.value = {};
@@ -256,6 +260,7 @@ const handleResetPassword = async () => {
 const clearForm = () => {
   username.value = '';
   password.value = '';
+  rememberMe.value = false;
   email.value = '';
   confirmPassword.value = '';
   validationErrors.value = {};
@@ -341,6 +346,19 @@ const clearForm = () => {
           <div v-if="validationErrors.password" class="invalid-feedback d-block">
             {{ validationErrors.password }}
           </div>
+        </div>
+
+        <div class="form-check mb-3">
+          <input
+            id="login-remember-me"
+            v-model="rememberMe"
+            type="checkbox"
+            class="form-check-input"
+            :disabled="loading"
+          />
+          <label for="login-remember-me" class="form-check-label">
+            Angemeldet bleiben
+          </label>
         </div>
 
         <!-- Submit Button -->

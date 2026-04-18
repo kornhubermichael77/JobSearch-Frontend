@@ -1156,34 +1156,6 @@ const shouldShowField = (fieldName) => {
 }
 
 /**
- * Flatpickr Datum-Picker Styling
- */
-:deep(.flatpickr-calendar) {
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  z-index: 99999 !important;
-}
-
-:deep(.flatpickr-calendar.arrowTop::before) {
-  border-bottom-color: white;
-}
-
-:deep(.flatpickr-calendar.arrowTop::after) {
-  border-bottom-color: #ccc;
-}
-
-:deep(.flatpickr-time) {
-  padding: 0.75rem;
-  border-top: 1px solid #e9ecef;
-}
-
-:deep(.numInputWrapper input) {
-  font-size: 0.875rem;
-}
-
-/**
  * Responsive
  */
 

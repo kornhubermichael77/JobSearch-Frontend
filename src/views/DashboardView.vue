@@ -73,7 +73,6 @@ const {
   setCommunicationStatusFilter,
   setPersonFilter,
   setFromDateFilter,
-  resetFilters,
 } = useData();
 
 /**
@@ -121,10 +120,7 @@ const handleJobStatusChange = async (status) => {
 };
 
 const handleReset = async () => {
-  resetFilters();
-  if (filters.companyId) {
-    await loadJobsForCompany(filters.companyId);
-  }
+  store.resetFilters();
 };
 
 /**
@@ -190,6 +186,13 @@ onUnmounted(() => {
             </span>
           </div>
           <div class="d-flex align-items-center gap-2">
+            <button
+              @click="handleReset"
+              class="btn btn-outline-secondary btn-sm header-filter-toggle-btn"
+              title="Alle Filter zurücksetzen"
+            >
+              🔄 Reset Filter
+            </button>
             <!-- Filter Toggle Button -->
             <button
               @click="showFilters = !showFilters"

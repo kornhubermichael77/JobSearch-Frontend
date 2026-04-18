@@ -147,6 +147,75 @@ const visibleJobsForDropdown = computed(() => {
   return filtered;
 });
 
+const jobsRelevantForStatusFilter = computed(() => {
+  const availableJobs = (props.allJobsForFilter && props.allJobsForFilter.length > 0)
+    ? props.allJobsForFilter
+    : (props.jobs && props.jobs.length > 0)
+      ? props.jobs
+      : [];
+
+  if (!availableJobs.length) {
+    return [];
+  }
+
+  if (store.state.filters.companyId) {
+    return availableJobs.filter(job => job.companyId === store.state.filters.companyId);
+  }
+
+  return availableJobs;
+});
+
+const visibleJobStatusOptions = computed(() => {
+  const statusCounts = new Map();
+
+  jobsRelevantForStatusFilter.value.forEach((job) => {
+    if (!job?.status) return;
+    statusCounts.set(job.status, (statusCounts.get(job.status) || 0) + 1);
+  });
+
+  const orderedStatuses = [];
+
+  (props.jobStatuses || []).forEach((status) => {
+    const statusValue = status?.id || status;
+    if (statusCounts.has(statusValue)) {
+      orderedStatuses.push({
+        value: statusValue,
+        count: statusCounts.get(statusValue),
+      });
+      statusCounts.delete(statusValue);
+    }
+  });
+
+  Array.from(statusCounts.entries())
+    .sort(([a], [b]) => String(a).localeCompare(String(b), 'de'))
+    .forEach(([value, count]) => {
+      orderedStatuses.push({ value, count });
+    });
+
+  return orderedStatuses;
+});
+
+watch(
+  [
+    () => store.state.filters.jobId,
+    () => visibleJobsForDropdown.value.map(job => job.id).join('|'),
+  ],
+  ([selectedJobId]) => {
+    if (!selectedJobId) {
+      return;
+    }
+
+    const selectedJobStillVisible = visibleJobsForDropdown.value.some(job => job.id === selectedJobId);
+    if (!selectedJobStillVisible) {
+      log.debug('[FilterBar] Aktueller Job ist nicht mehr gueltig, setze auf Alle Jobs zurueck', {
+        previousJobId: selectedJobId,
+        visibleJobCount: visibleJobsForDropdown.value.length,
+      });
+      store.setFilter('jobId', null);
+    }
+  }
+);
+
 /**
  * ============================================
  * Filter Handler - JETZT MIT STORE!
@@ -210,21 +279,6 @@ const handleJobStatusChange = (status) => {
 };
 
 /**
- * Reset Button - Alle Filter + UI Zustand löschen
- * 
- * Triggeriert:
- * ✅ Alle Filter zurückgesetzt (jobId, status, etc.)
- * ✅ Alle Firmen zugeklappt
- * ✅ Alle Jobs zugeklappt
- * ✅ Alle Adressen zugeklappt
- * ✅ Sauberer UI Zustand
- */
-const handleResetFilters = () => {
-  log.debug('🔄 Reset geklickt - Filterte UND UI-State zurückgesetzt');
-  store.resetFilters();
-};
-
-/**
  * Styling Klassen für Dropdowns
  */
 const filterClass = 'form-select form-select-sm';
@@ -267,7 +321,7 @@ onUnmounted(() => {
       <!-- Filter Inputs (Grid 7 Spalten) -->
       <div class="filter-grid">
         <!-- 1️⃣ Firma -->
-        <div class="filter-item filter-item-company">
+        <div class="filter-row">
           <label for="filter-company" class="form-label small">{{ FILTER_LABELS.global.company.icon }} {{ FILTER_LABELS.global.company.label }}</label>
           <select
             id="filter-company"
@@ -284,7 +338,7 @@ onUnmounted(() => {
         </div>
 
         <!-- 2️⃣ Job-Status -->
-        <div class="filter-item filter-item-job">
+        <div class="filter-row">
           <label for="filter-job-status" class="form-label small">{{ FILTER_LABELS.global.jobStatus.icon }} {{ FILTER_LABELS.global.jobStatus.label }}</label>
           <select
             id="filter-job-status"
@@ -294,14 +348,14 @@ onUnmounted(() => {
             @change="(e) => handleJobStatusChange(e.target.value || null)"
           >
             <option value="">{{ FILTER_LABELS.global.jobStatus.placeholder }}</option>
-            <option v-for="status in jobStatuses" :key="status" :value="status">
-              {{ status }}
+            <option v-for="status in visibleJobStatusOptions" :key="status.value" :value="status.value">
+              {{ status.value }} ({{ status.count }})
             </option>
           </select>
         </div>
 
         <!-- 1️⃣.5️⃣ Job (Bootstrap Dropdown mit Custom-Items) -->
-        <div class="filter-item filter-item-status">
+        <div class="filter-row">
           <label class="form-label small">{{ FILTER_LABELS.global.job.icon }} {{ FILTER_LABELS.global.job.label }}</label>
           <div 
             ref="jobDropdownRef"
@@ -318,7 +372,7 @@ onUnmounted(() => {
                 {{
                   String(visibleJobsForDropdown.find(j => j.id === store.state.filters.jobId)?.text || '')
                     .split('\n')[0] ||
-                  '(Job nicht gefunden)'
+                  '— Alle Jobs —'
                 }}
               </span>
             </button>
@@ -358,16 +412,6 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Reset Button -->
-        <div class="filter-item filter-reset">
-          <button
-            class="btn btn-sm btn-outline-secondary w-100 mt-2"
-            @click="handleResetFilters"
-            title="Alle Filter zurücksetzen"
-          >
-            🔄 Reset
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -395,43 +439,27 @@ onUnmounted(() => {
  */
 .filter-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
-  grid-template-areas:
-    'company job reset'
-    'status status status';
-  gap: 1rem;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
 }
 
-.filter-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.filter-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
 }
 
-.filter-item-company {
-  grid-area: company;
-}
-
-.filter-item-job {
-  grid-area: job;
-}
-
-.filter-item-status {
-  grid-area: status;
-}
-
-.filter-item label {
+.filter-row label {
   font-weight: 500;
   color: #fff;
-  margin-bottom: 0.25rem;
-}
-
-.filter-item .form-label {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0;
+  white-space: nowrap;
 }
 
 .form-select-sm {
+  width: 100%;
   padding: 0.375rem 0.75rem;
   font-size: 0.875rem;
   border-radius: 4px;
@@ -449,32 +477,6 @@ onUnmounted(() => {
 .form-control-sm {
   padding: 0.375rem 0.75rem;
   font-size: 0.875rem;
-}
-
-/**
- * Reset Button - separate Spalte
- */
-.filter-reset {
-  grid-area: reset;
-  align-self: flex-end;
-  justify-self: start;
-}
-
-.filter-reset button {
-  background-color: #595f66;
-  color: #fff;
-  border-color: #6c757d;
-  font-size: 0.875rem;
-  padding: 0.375rem 0.625rem;
-  width: auto;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.filter-reset button:hover:not(:disabled) {
-  background-color: #50565d;
-  color: #fff;
-  border-color: #6c757d;
 }
 
 /**
@@ -544,10 +546,10 @@ onUnmounted(() => {
 /* 🔴 320px: Mobile Small */
 @media (max-width: 320px) {
   .filter-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
-    grid-template-areas:
-      'company job reset'
-      'status status status';
+    gap: 0.5rem;
+  }
+
+  .filter-row {
     gap: 0.5rem;
   }
 
@@ -561,19 +563,18 @@ onUnmounted(() => {
     padding: 0.25rem 0.375rem;
   }
 
-  .filter-item label {
+  .filter-row label {
     font-size: 0.8rem;
-    margin-bottom: 0.1rem;
   }
 }
 
 /* 🟠 480px: Mobile Large */
 @media (max-width: 480px) {
   .filter-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
-    grid-template-areas:
-      'company job reset'
-      'status status status';
+    gap: 0.625rem;
+  }
+
+  .filter-row {
     gap: 0.625rem;
   }
 
@@ -591,10 +592,10 @@ onUnmounted(() => {
 /* 🟡 768px: Tablet Portrait */
 @media (max-width: 768px) {
   .filter-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
-    grid-template-areas:
-      'company job reset'
-      'status status status';
+    gap: 0.75rem;
+  }
+
+  .filter-row {
     gap: 0.75rem;
   }
 

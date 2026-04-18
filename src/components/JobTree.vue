@@ -27,7 +27,7 @@ import JobItem from './JobItem.vue';
 import AddressItem from './AddressItem.vue';
 import JobTimeline from './JobTimeline.vue';
 import { useAppStore } from '@/stores';
-import { jobApi } from '@/services/api.js';
+import { communicationApi, jobApi } from '@/services/api.js';
 import { createLogger } from '@/utils/logger.js';
 import { PropValidators } from '@/utils/propValidators.js';
 
@@ -225,6 +225,34 @@ const handleDeleteJob = () => {
   log.debug('Job Delete an CompanyTree weitergeleitet', { jobId: props.job.id, companyId: props.company.id });
 };
 
+const handleDeleteCommunication = async (communicationId) => {
+  if (!communicationId) return;
+
+  try {
+    await communicationApi.delete(communicationId);
+
+    const timeline = props.timelinesMap?.[props.job.id];
+    if (timeline?.content) {
+      const idx = timeline.content.findIndex(c => c.id === communicationId);
+      if (idx !== -1) {
+        timeline.content.splice(idx, 1);
+      }
+    }
+
+    if (typeof props.job.communicationCount === 'number') {
+      props.job.communicationCount = Math.max(0, props.job.communicationCount - 1);
+    }
+
+    log.debug('Kommunikation geloescht', { communicationId, jobId: props.job.id });
+  } catch (err) {
+    log.error('Fehler beim Loeschen der Kommunikation', {
+      communicationId,
+      jobId: props.job.id,
+      message: err.message,
+    });
+  }
+};
+
 /**
  * Handler: JobItem emittiert toggle-addresses event
  * → Toggle Address List
@@ -335,6 +363,7 @@ const handleRemoveAddress = async () => {
     <JobItem
       :job="job"
       :company-id="company.id"
+      :company="company"
       :is-expanded="isJobExpanded"
       :mode="'view'"
       :job-statuses="jobStatuses"
@@ -434,7 +463,7 @@ const handleRemoveAddress = async () => {
         :available-people="availablePeople"
         @load-page="(page) => emit('load-page', { jobId: job.id, page })"
         @update="handleCommunicationUpdate"
-        @delete="() => {}"
+        @delete="handleDeleteCommunication"
       />
     </div>
   </div>

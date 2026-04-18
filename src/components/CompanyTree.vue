@@ -177,12 +177,17 @@ const isCreatingAddress = computed(() => {
  */
 const companiesJobs = computed(() => {
   const jobsForCompany = props.jobsMap?.[props.company.id] || [];
+  let filteredJobs = jobsForCompany;
 
-  if (!store.state.filters?.jobStatus) {
-    return jobsForCompany;
+  if (store.state.filters?.jobId) {
+    filteredJobs = filteredJobs.filter(job => job.id === store.state.filters.jobId);
   }
 
-  return jobsForCompany.filter(job => job.status === store.state.filters.jobStatus);
+  if (store.state.filters?.jobStatus) {
+    filteredJobs = filteredJobs.filter(job => job.status === store.state.filters.jobStatus);
+  }
+
+  return filteredJobs;
 });
 
 /**
@@ -562,6 +567,7 @@ const handleReset = () => {
         v-if="store.state.creatingJobForCompanyId === company.id"
         :job="null"
         :company-id="company.id"
+        :company="company"
         :mode="'create'"
         :job-statuses="jobStatuses"
         :is-expanded="true"
@@ -643,7 +649,7 @@ const handleReset = () => {
 .jobs-section {
   /* Einrücken für visual Hierarchie - rem-based für responsive */
   margin-left: 1rem;      /* 🔒 20px → 1rem */
-  padding: 0.5rem 0;      /* 🔒 8px → 0.5rem */
+  padding: 8px 8px;      /* 🔒 8px → 0.5rem */
   border-left: 2px solid #ddd;
   padding-left: 0.75rem;  /* 🔒 12px → 0.75rem */
   min-width: 0;           /* 🔒 CRITICAL: Allow shrinking children below natural size */

@@ -106,6 +106,23 @@ const form = useForm({
 
 // Computed: Update form mode when props.mode changes
 const isEditMode = computed(() => form.isEditMode.value);
+
+const normalizedSummary = computed(() => {
+  return props.company?.summary
+    ? props.company.summary.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+    : '';
+});
+
+const collapsedSummary = computed(() => {
+  if (!normalizedSummary.value) return '';
+
+  const firstEmptyLineIndex = normalizedSummary.value.indexOf('\n\n');
+  if (firstEmptyLineIndex === -1) {
+    return normalizedSummary.value;
+  }
+
+  return `${normalizedSummary.value.slice(0, firstEmptyLineIndex)} (...)`;
+});
 </script>
 
 <template>
@@ -147,7 +164,13 @@ const isEditMode = computed(() => form.isEditMode.value);
         <h4 class="company-name">{{ company.name }}</h4>
         
         <!-- Summary -->
-        <h5 v-if="company.summary" class="company-summary">{{ company.summary }}</h5>
+        <h5
+          v-if="company.summary"
+          class="company-summary"
+          :class="isExpanded ? 'company-summary--expanded' : 'company-summary--collapsed'"
+        >
+          {{ isExpanded ? normalizedSummary : collapsedSummary }}
+        </h5>
 
         <!-- Expandierte Details: URLs und Personen -->
         <div v-if="isExpanded" class="company-details">
@@ -496,6 +519,17 @@ const isEditMode = computed(() => form.isEditMode.value);
   margin: 0.25rem 0;
   color: rgba(255, 255, 255, 0.9);
   white-space: pre-wrap;
+  line-height: 1.4;
+}
+
+.company-summary--collapsed {
+  max-height: 9.8em;
+  overflow: hidden;
+}
+
+.company-summary--expanded {
+  max-height: none;
+  overflow: visible;
 }
 
 .company-meta {

@@ -452,14 +452,14 @@ const formatDistance = (dist) => {
               v-model="form.state.postcode"
               type="text"
               class="form-control form-control-narrow"
-              placeholder="10115"
+              placeholder="4020"
             />
             <input
               id="city"
               v-model="form.state.city"
               type="text"
               class="form-control form-control-wide"
-              placeholder="Berlin"
+              placeholder="Linz"
             />
           </div>
         </div>
@@ -472,7 +472,7 @@ const formatDistance = (dist) => {
             v-model="form.state.country"
             type="text"
             class="form-control form-control-country"
-            placeholder="Deutschland"
+            placeholder="Österreich"
           />
         </div>
 

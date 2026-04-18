@@ -1,0 +1,1091 @@
+openapi: 3.0.3
+info:
+  title: Frontend Used API
+  version: 1.0.0
+  description: |
+    Diese OpenAPI-Datei enthält nur die Endpunkte, die vom Frontend aktuell tatsächlich verwendet werden.
+
+    Wichtiger Testablauf für Postman:
+    1. `GET /auth/csrf` aufrufen, damit das Backend das `XSRF-TOKEN` Cookie setzt.
+    2. Bei mutierenden Requests (`POST`, `PUT`, `PATCH`, `DELETE`) den Cookie-Wert aus `XSRF-TOKEN`
+       als Header `X-XSRF-TOKEN` mitsenden, falls Postman das nicht automatisch übernimmt.
+    3. `POST /auth/login` mit `application/x-www-form-urlencoded` senden.
+    4. Danach erneut `GET /auth/csrf` aufrufen, weil das Frontend nach dem Login einen frischen CSRF-Token holt.
+    5. Mit `GET /auth/me` die Session prüfen.
+
+    Basis der Auswahl: tatsächliche Aufrufe aus `src/services/api.js`, `src/composables/useAuth.js`,
+    `src/composables/useData.js` sowie den aktuell genutzten Komponenten.
+servers:
+  - url: http://localhost:8080/api
+    description: Backend direkt
+  - url: /api
+    description: Relativ via Vite Proxy / gleiches Origin
+tags:
+  - name: Auth
+  - name: Companies
+  - name: Addresses
+  - name: Jobs
+  - name: Communications
+paths:
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      summary: CSRF-Cookie holen
+      description: Setzt das `XSRF-TOKEN` Cookie für nachfolgende mutierende Requests.
+      responses:
+        '200':
+          description: CSRF-Cookie gesetzt
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              example: XSRF-TOKEN=abc123; Path=/; SameSite=Lax
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login mit Session-Cookie
+      description: |
+        Wird vom Frontend als `application/x-www-form-urlencoded` gesendet.
+        Vorher muss `GET /auth/csrf` ausgeführt werden.
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                rememberMe:
+                  type: string
+                  enum: ['true']
+            examples:
+              default:
+                value:
+                  username: testuser
+                  password: Test1234!
+                  rememberMe: 'true'
+      responses:
+        '200':
+          description: Login erfolgreich, Session-Cookie gesetzt
+        '401':
+          description: Login fehlgeschlagen
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Aktuellen Benutzer abrufen
+      responses:
+        '200':
+          description: Userdaten
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+              examples:
+                default:
+                  value:
+                    id: 7
+                    username: testuser
+                    email: testuser@example.com
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Benutzer registrieren
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              default:
+                value:
+                  username: newuser
+                  password: Test1234!
+                  email: newuser@example.com
+      responses:
+        '200':
+          description: Registrierung erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Passwort-Reset anfordern
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+            examples:
+              default:
+                value:
+                  email: testuser@example.com
+      responses:
+        '200':
+          description: Reset-Anfrage angenommen
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Passwort mit Token zurücksetzen
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token:
+                  type: string
+                newPassword:
+                  type: string
+            examples:
+              default:
+                value:
+                  token: reset-token-from-email
+                  newPassword: NewPass123!
+      responses:
+        '200':
+          description: Passwort zurückgesetzt
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Session beenden
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      responses:
+        '200':
+          description: Logout erfolgreich
+
+  /companies:
+    get:
+      tags: [Companies]
+      summary: Alle Firmen laden
+      responses:
+        '200':
+          description: Firmenliste
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Company'
+    post:
+      tags: [Companies]
+      summary: Firma anlegen
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyUpsertRequest'
+            examples:
+              default:
+                value:
+                  name: Muster GmbH
+                  summary: Softwareentwicklung und Consulting
+                  url: https://www.muster-gmbh.de
+                  urlJobs: https://www.muster-gmbh.de/jobs
+                  mail: hr@muster-gmbh.de
+                  mailPerson: Jana Beispiel
+                  tel: "+49 30 1234567"
+                  telPerson: Jana Beispiel
+      responses:
+        '200':
+          description: Firma angelegt
+
+  /companies/{companyId}:
+    put:
+      tags: [Companies]
+      summary: Firma aktualisieren
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyUpsertRequest'
+      responses:
+        '200':
+          description: Firma aktualisiert
+    delete:
+      tags: [Companies]
+      summary: Firma löschen
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      responses:
+        '200':
+          description: Firma gelöscht
+
+  /companies/{companyId}/addresses:
+    post:
+      tags: [Addresses]
+      summary: Firmenadresse anlegen
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressCreateRequest'
+            examples:
+              default:
+                value:
+                  street: Hauptstrasse
+                  number: "12a"
+                  postcode: "10115"
+                  city: Berlin
+                  country: Deutschland
+                  traveltime: "1970-01-01T00:45:00"
+                  headquarter: true
+                  distance: "12.50"
+      responses:
+        '200':
+          description: Firmenadresse angelegt
+
+  /addresses:
+    post:
+      tags: [Addresses]
+      summary: Standalone-Adresse anlegen
+      description: Wird im Frontend als Fallback für Job-Adressen verwendet.
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressCreateRequest'
+            examples:
+              jobFallback:
+                value:
+                  street: Bewerberweg
+                  number: "5"
+                  postcode: "40210"
+                  city: Düsseldorf
+                  country: Deutschland
+                  traveltime: "1970-01-01T00:30:00"
+                  headquarter: false
+                  distance: "8.20"
+      responses:
+        '200':
+          description: Adresse angelegt
+
+  /addresses/{addressId}:
+    put:
+      tags: [Addresses]
+      summary: Adresse aktualisieren
+      parameters:
+        - $ref: '#/components/parameters/AddressId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressCreateRequest'
+      responses:
+        '200':
+          description: Adresse aktualisiert
+    delete:
+      tags: [Addresses]
+      summary: Adresse löschen
+      parameters:
+        - $ref: '#/components/parameters/AddressId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      responses:
+        '200':
+          description: Adresse gelöscht
+
+  /users/me/addresses:
+    post:
+      tags: [Addresses]
+      summary: Benutzeradresse anlegen
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAddressCreateRequest'
+            examples:
+              default:
+                value:
+                  street: Privatweg
+                  number: "9"
+                  postcode: "80331"
+                  city: München
+                  country: Deutschland
+      responses:
+        '200':
+          description: Benutzeradresse angelegt
+
+  /jobs:
+    get:
+      tags: [Jobs]
+      summary: Jobs laden
+      description: Wird im Frontend vor allem mit `companyId` und optional `status` verwendet.
+      parameters:
+        - in: query
+          name: companyId
+          schema:
+            type: integer
+          example: 1
+        - in: query
+          name: status
+          schema:
+            type: string
+          example: APPLIED
+      responses:
+        '200':
+          description: Jobliste
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+    post:
+      tags: [Jobs]
+      summary: Job anlegen
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreateRequest'
+            examples:
+              default:
+                value:
+                  companyId: 1
+                  found: "2026-04-18T00:00:00"
+                  source: LinkedIn
+                  url: https://example.com/jobs/123
+                  text: Senior Frontend Developer
+                  status: APPLIED
+                  mail: hr@example.com
+                  mailPerson: Laura Recruiter
+                  tel: "+49 211 123456"
+                  telPerson: Laura Recruiter
+                  teilzeit: optional
+                  gleitzeit: ja
+                  homeoffice: hybrid
+                  features: Vue 3, REST, TypeScript
+      responses:
+        '200':
+          description: Job angelegt
+
+  /jobs/{jobId}:
+    put:
+      tags: [Jobs]
+      summary: Job aktualisieren
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobUpdateRequest'
+      responses:
+        '200':
+          description: Job aktualisiert
+    delete:
+      tags: [Jobs]
+      summary: Job löschen
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      responses:
+        '200':
+          description: Job gelöscht
+
+  /jobs/{jobId}/address:
+    patch:
+      tags: [Jobs]
+      summary: Adresse an Job hängen oder entfernen
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                addressId:
+                  type: integer
+                  nullable: true
+            examples:
+              assign:
+                value:
+                  addressId: 10
+              remove:
+                value:
+                  addressId: null
+      responses:
+        '200':
+          description: Job-Adresse aktualisiert
+
+  /job-status-options:
+    get:
+      tags: [Jobs]
+      summary: Job-Statusoptionen laden
+      responses:
+        '200':
+          description: Liste von Statuswerten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: object
+
+  /jobs/options:
+    get:
+      tags: [Jobs]
+      summary: Jobs für Filter-Dropdown laden
+      parameters:
+        - in: query
+          name: companyId
+          schema:
+            type: integer
+          required: false
+        - in: query
+          name: status
+          schema:
+            type: string
+          required: false
+      responses:
+        '200':
+          description: Joboptionen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOption'
+
+  /timeline:
+    get:
+      tags: [Communications]
+      summary: Timeline für einen Job laden
+      parameters:
+        - in: query
+          name: jobId
+          required: true
+          schema:
+            type: integer
+          example: 101
+        - in: query
+          name: type
+          schema:
+            type: string
+          required: false
+          example: MAIL
+        - in: query
+          name: person
+          schema:
+            type: string
+          required: false
+          example: Laura Recruiter
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+          required: false
+          example: "2026-04-01"
+        - in: query
+          name: status
+          schema:
+            type: string
+          required: false
+          example: COMPLETED
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginierte Timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineResponse'
+
+  /communications:
+    post:
+      tags: [Communications]
+      summary: Kommunikation anlegen
+      parameters:
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunicationUpsertRequest'
+            examples:
+              phone:
+                value:
+                  jobId: 101
+                  type: PHONE
+                  date: "2026-04-18T09:30:00"
+                  person: Laura Recruiter
+                  role: HR
+                  content: Erstes Kennenlerngespräch
+                  sidemarks: Freundlicher Eindruck
+                  status: COMPLETED
+                  number: "+49 211 123456"
+                  direction: OUT
+              mail:
+                value:
+                  jobId: 101
+                  type: MAIL
+                  date: "2026-04-18T10:00:00"
+                  person: Laura Recruiter
+                  role: HR
+                  content: Rückfrage zu Verfügbarkeit
+                  sidemarks: Antwort bis Montag
+                  status: PENDING
+                  address: hr@example.com
+                  subject: Rückfrage zur Bewerbung
+                  attachments: lebenslauf.pdf
+                  direction: IN
+      responses:
+        '200':
+          description: Kommunikation angelegt
+
+  /communications/{communicationId}:
+    put:
+      tags: [Communications]
+      summary: Kommunikation aktualisieren
+      description: Das Frontend sendet die ID sowohl im Pfad als auch als Query-Parameter `id`.
+      parameters:
+        - $ref: '#/components/parameters/CommunicationId'
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: integer
+          example: 501
+        - $ref: '#/components/parameters/XsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunicationUpsertRequest'
+      responses:
+        '200':
+          description: Kommunikation aktualisiert
+
+  /communication-status-options:
+    get:
+      tags: [Communications]
+      summary: Kommunikations-Statusoptionen laden
+      responses:
+        '200':
+          description: Liste von Statuswerten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: object
+
+components:
+  parameters:
+    XsrfHeader:
+      in: header
+      name: X-XSRF-TOKEN
+      required: false
+      schema:
+        type: string
+      description: |
+        Für mutierende Requests benötigt. Wert aus dem `XSRF-TOKEN` Cookie übernehmen.
+    CompanyId:
+      in: path
+      name: companyId
+      required: true
+      schema:
+        type: integer
+      example: 1
+    AddressId:
+      in: path
+      name: addressId
+      required: true
+      schema:
+        type: integer
+      example: 10
+    JobId:
+      in: path
+      name: jobId
+      required: true
+      schema:
+        type: integer
+      example: 101
+    CommunicationId:
+      in: path
+      name: communicationId
+      required: true
+      schema:
+        type: integer
+      example: 501
+  schemas:
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+    RegisterRequest:
+      type: object
+      required: [username, password, email]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        email:
+          type: string
+          format: email
+    Company:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        urlJobs:
+          type: string
+          nullable: true
+        mail:
+          type: string
+          nullable: true
+        mailPerson:
+          type: string
+          nullable: true
+        tel:
+          type: string
+          nullable: true
+        telPerson:
+          type: string
+          nullable: true
+        jobCount:
+          type: integer
+        addresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+    CompanyUpsertRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        urlJobs:
+          type: string
+          nullable: true
+        mail:
+          type: string
+          nullable: true
+        mailPerson:
+          type: string
+          nullable: true
+        tel:
+          type: string
+          nullable: true
+        telPerson:
+          type: string
+          nullable: true
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+        street:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        postcode:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        traveltime:
+          type: string
+          nullable: true
+        headquarter:
+          type: boolean
+        distance:
+          oneOf:
+            - type: string
+            - type: number
+          nullable: true
+    AddressCreateRequest:
+      type: object
+      properties:
+        street:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        postcode:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        traveltime:
+          type: string
+          nullable: true
+          example: "1970-01-01T00:45:00"
+        headquarter:
+          type: boolean
+        distance:
+          oneOf:
+            - type: string
+            - type: number
+          nullable: true
+    UserAddressCreateRequest:
+      type: object
+      properties:
+        street:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        postcode:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        found:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        status:
+          type: string
+        mail:
+          type: string
+          nullable: true
+        mailPerson:
+          type: string
+          nullable: true
+        tel:
+          type: string
+          nullable: true
+        telPerson:
+          type: string
+          nullable: true
+        teilzeit:
+          type: string
+          nullable: true
+        gleitzeit:
+          type: string
+          nullable: true
+        homeoffice:
+          type: string
+          nullable: true
+        features:
+          type: string
+          nullable: true
+        addressId:
+          type: integer
+          nullable: true
+        communicationCount:
+          type: integer
+    JobCreateRequest:
+      allOf:
+        - $ref: '#/components/schemas/JobUpdateRequest'
+        - type: object
+          required: [companyId, status]
+          properties:
+            companyId:
+              type: integer
+    JobUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        found:
+          type: string
+          nullable: true
+          example: "2026-04-18T00:00:00"
+        source:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        status:
+          type: string
+        mail:
+          type: string
+          nullable: true
+        mailPerson:
+          type: string
+          nullable: true
+        tel:
+          type: string
+          nullable: true
+        telPerson:
+          type: string
+          nullable: true
+        teilzeit:
+          type: string
+          nullable: true
+        gleitzeit:
+          type: string
+          nullable: true
+        homeoffice:
+          type: string
+          nullable: true
+        features:
+          type: string
+          nullable: true
+    JobOption:
+      type: object
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        text:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+    Communication:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        type:
+          type: string
+        date:
+          type: string
+          nullable: true
+        person:
+          type: string
+          nullable: true
+        role:
+          type: string
+          nullable: true
+        content:
+          type: string
+          nullable: true
+        sidemarks:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        attachments:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        direction:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        screenshot:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        context:
+          type: string
+          nullable: true
+        duration:
+          type: string
+          nullable: true
+        conclusion:
+          type: string
+          nullable: true
+    CommunicationUpsertRequest:
+      type: object
+      required: [jobId, type, status]
+      properties:
+        jobId:
+          type: integer
+        type:
+          type: string
+          enum: [PHONE, MAIL, WEBFORM, TALK, TRIAL, INTERVIEW]
+        date:
+          type: string
+          nullable: true
+          example: "2026-04-18T09:30:00"
+        person:
+          type: string
+          nullable: true
+        role:
+          type: string
+          nullable: true
+        content:
+          type: string
+          nullable: true
+        sidemarks:
+          type: string
+          nullable: true
+        status:
+          type: string
+        address:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        attachments:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        direction:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        screenshot:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        context:
+          type: string
+          nullable: true
+        duration:
+          type: string
+          nullable: true
+        conclusion:
+          type: string
+          nullable: true
+    TimelineResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Communication'
+        currentPage:
+          type: integer
+        pageable:
+          type: object
+          properties:
+            totalPages:
+              type: integer

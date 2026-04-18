@@ -27,6 +27,10 @@ const props = defineProps({
     default: null,
   },
   companyId: PropValidators.number,
+  company: {
+    type: Object,
+    default: null,
+  },
   isExpanded: PropValidators.booleanOptional,
   mode: {
     type: String,
@@ -152,7 +156,7 @@ const form = useForm({
     editorConflict.stopEdit(elementId.value);
   },
   onDelete: async () => {
-    // Delete logic handled in onCancel
+    emit('delete', props.job?.id);
     // 🔒 CLEANUP: Editor-Konflikt-State aufräumen nach Delete
     editorConflict.stopEdit(elementId.value);
   },
@@ -233,6 +237,17 @@ const getStatusClass = (status) => {
   
   // Für unbekannte Status: verwende Default-Stil
   return 'status-default';
+};
+
+const fillContactFromCompany = () => {
+  if (!props.company) {
+    return;
+  }
+
+  form.state.mail = props.company.mail || '';
+  form.state.mailPerson = props.company.mailPerson || '';
+  form.state.tel = props.company.tel || '';
+  form.state.telPerson = props.company.telPerson || '';
 };
 </script>
 
@@ -444,7 +459,7 @@ const getStatusClass = (status) => {
     </div>
 
     <!-- Edit/Create Form -->
-    <div class="job-form" v-if="form.isEditMode.value">
+    <div class="job-form" v-if="form.isEditMode.value || form.showDeleteConfirm.value">
       <!-- Error Message -->
       <div v-if="form.errorMessage.value" class="alert alert-danger">
         {{ form.errorMessage.value }}
@@ -529,7 +544,18 @@ const getStatusClass = (status) => {
 
         <!-- Kontakt Section -->
         <fieldset class="form-section">
-          <legend>📞 Kontakt</legend>
+          <legend class="form-section-header">
+            <span>📞 Kontakt</span>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary form-section-copy-btn"
+              @click="fillContactFromCompany"
+              :disabled="!props.company"
+              title="Kontaktfelder mit den Werten der Firma befüllen"
+            >
+              → wie Firma
+            </button>
+          </legend>
           
           <div class="form-row">
             <label for="mail" class="form-label">E-Mail</label>
@@ -1304,6 +1330,16 @@ textarea.form-control {
   margin-bottom: 0.75rem;
 }
 
+.form-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  width: 100%;
+  padding: 0 0.5rem;
+}
+
 .form-section .form-row {
   margin-bottom: 1rem;
 }
@@ -1424,6 +1460,18 @@ textarea.form-control {
 .btn-secondary:hover:not(:disabled) {
   background-color: #255bb0;
   border-color: #dee2e6;
+}
+
+.form-section-copy-btn {
+  background-color: #595f66;
+  color: #fff;
+  border-color: #6c757d;
+}
+
+.form-section-copy-btn:hover:not(:disabled) {
+  background-color: #50565d;
+  color: #fff;
+  border-color: #6c757d;
 }
 
 /**

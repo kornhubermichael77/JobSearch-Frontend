@@ -18,7 +18,7 @@ const isLoggedIn = ref(false);
  * Login mit Username und Password
  * Backend setzt Session-Cookie automatisch
  */
-export const login = async (username, password) => {
+export const login = async (username, password, rememberMe = false) => {
   loading.value = true;
   error.value = null;
 
@@ -27,7 +27,7 @@ export const login = async (username, password) => {
     await fetchCsrfToken();
 
     // 2. POST /api/auth/login (Form-Request mit CSRF-Header)
-    await authApi.login(username, password);
+    await authApi.login(username, password, rememberMe);
 
     // 3. Nach Login neuen CSRF-Token holen (neue Session = neuer Token)
     await fetchCsrfToken();
