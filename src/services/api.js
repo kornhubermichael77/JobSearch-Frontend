@@ -84,7 +84,7 @@ axiosInstance.interceptors.request.use((config) => {
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.skipAuthRedirect) {
       // Session fehlgeschlagen oder abgelaufen
       log.warn('Unauthorized [401] - Session expired, redirecting to login');
       window.location.href = '/login';
@@ -144,7 +144,7 @@ export const authApi = {
   },
 
   // GET /api/auth/me (User-Info nach Login)
-  getMe: () => axiosInstance.get('/auth/me'),
+  getMe: (config = {}) => axiosInstance.get('/auth/me', config),
 
   // POST /api/auth/forgot-password
   forgotPassword: (email) =>

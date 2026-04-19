@@ -13,6 +13,8 @@ const user = ref(null);
 const loading = ref(false);
 const error = ref(null);
 const isLoggedIn = ref(false);
+const isInitialized = ref(false);
+const isInitializing = ref(false);
 
 /**
  * Login mit Username und Password
@@ -38,10 +40,12 @@ export const login = async (username, password, rememberMe = false) => {
     // Speichere User-Info
     user.value = meResponse.data;
     isLoggedIn.value = true;
+    isInitialized.value = true;
 
     return meResponse.data;
   } catch (err) {
     isLoggedIn.value = false;
+    isInitialized.value = true;
     error.value = err.response?.data?.error || 'Login fehlgeschlagen';
     throw err;
   } finally {
@@ -63,10 +67,12 @@ export const register = async (username, password, email) => {
     // Nach erfolgreicher Registrierung automatisch einloggen
     user.value = response.data;
     isLoggedIn.value = true;
+    isInitialized.value = true;
 
     return response.data;
   } catch (err) {
     isLoggedIn.value = false;
+    isInitialized.value = true;
     error.value = err.response?.data?.error || 'Registrierung fehlgeschlagen';
     throw err;
   } finally {
@@ -83,6 +89,34 @@ export const logout = async () => {
   user.value = null;
   isLoggedIn.value = false;
   error.value = null;
+  isInitialized.value = true;
+};
+
+/**
+ * Stiller Session-Restore beim App-Start
+ * Prüft, ob bereits eine gültige Session oder Remember-Me-Anmeldung existiert.
+ */
+export const initializeAuth = async () => {
+  if (isInitialized.value || isInitializing.value) {
+    return isLoggedIn.value;
+  }
+
+  isInitializing.value = true;
+
+  try {
+    const meResponse = await authApi.getMe({ skipAuthRedirect: true });
+    user.value = meResponse.data;
+    isLoggedIn.value = true;
+    error.value = null;
+    return true;
+  } catch (err) {
+    user.value = null;
+    isLoggedIn.value = false;
+    return false;
+  } finally {
+    isInitialized.value = true;
+    isInitializing.value = false;
+  }
 };
 
 /**
@@ -134,9 +168,12 @@ export function useAuth() {
     loading,
     error,
     isLoggedIn,
+    isInitialized,
+    isInitializing,
 
     // Methods
     login,
+    initializeAuth,
     register,
     logout,
     forgotPassword,

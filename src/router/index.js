@@ -39,11 +39,7 @@ const routes = [
   // Default redirect
   {
     path: '/',
-    redirect: () => {
-      // Nutze useAuth um Auth-State zu prüfen
-      const { isLoggedIn } = useAuth();
-      return isLoggedIn.value ? '/dashboard' : '/login';
-    },
+    redirect: '/dashboard',
   },
   // 404 Fallback
   {
@@ -63,11 +59,16 @@ const router = createRouter({
  * Neues Pattern (Vue Router 4+):
  * Statt next(value) verwenden wir return value
  */
-router.beforeEach((to, from) => {
+router.beforeEach(async (to, from) => {
   // Document Title setzen
   document.title = to.meta.title || 'JobSearch';
 
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, initializeAuth, isInitialized } = useAuth();
+
+  if (!isInitialized.value) {
+    await initializeAuth();
+  }
+
   const isAuth = isLoggedIn.value;
 
   // Wenn Route Authentication erfordert, aber User nicht eingeloggt
