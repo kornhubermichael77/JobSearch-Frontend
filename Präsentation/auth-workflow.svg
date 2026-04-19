@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <style>
+      .title { font: 700 28px Arial, sans-serif; fill: #17344f; }
+      .label { font: 600 18px Arial, sans-serif; fill: #17344f; }
+      .text { font: 16px Arial, sans-serif; fill: #1f2933; }
+      .small { font: 14px Arial, sans-serif; fill: #52606d; }
+      .box { fill: #f8fbff; stroke: #2f6fd1; stroke-width: 2; rx: 14; ry: 14; }
+      .box2 { fill: #eef5ff; stroke: #5b8def; stroke-width: 2; rx: 14; ry: 14; }
+      .note { fill: #fff6df; stroke: #e0a100; stroke-width: 2; rx: 12; ry: 12; }
+      .line { stroke: #17344f; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#17344f" />
+    </marker>
+  </defs>
+
+  <text x="60" y="60" class="title">Authentifizierungsworkflow im Frontend</text>
+
+  <rect x="50" y="120" width="280" height="90" class="box" />
+  <text x="82" y="155" class="label">1. CSRF-Token holen</text>
+  <text x="82" y="183" class="text">GET /api/auth/csrf</text>
+  <text x="82" y="204" class="small">Backend setzt XSRF-TOKEN Cookie</text>
+
+  <rect x="370" y="120" width="320" height="90" class="box" />
+  <text x="402" y="155" class="label">2. Login senden</text>
+  <text x="402" y="183" class="text">POST /api/auth/login</text>
+  <text x="402" y="204" class="small">form-urlencoded + X-XSRF-TOKEN Header</text>
+
+  <rect x="730" y="120" width="330" height="90" class="box" />
+  <text x="762" y="155" class="label">3. Session-Cookie aktiv</text>
+  <text x="762" y="183" class="text">Browser sendet Cookie automatisch</text>
+  <text x="762" y="204" class="small">Axios nutzt withCredentials: true</text>
+
+  <rect x="210" y="290" width="320" height="90" class="box2" />
+  <text x="242" y="325" class="label">4. CSRF erneut holen</text>
+  <text x="242" y="353" class="text">GET /api/auth/csrf</text>
+  <text x="242" y="374" class="small">neue Session = neuer CSRF-Token</text>
+
+  <rect x="600" y="290" width="320" height="90" class="box2" />
+  <text x="632" y="325" class="label">5. Benutzer laden</text>
+  <text x="632" y="353" class="text">GET /api/auth/me</text>
+  <text x="632" y="374" class="small">Frontend setzt user + isLoggedIn</text>
+
+  <rect x="120" y="470" width="920" height="180" class="note" />
+  <text x="150" y="515" class="label">Wichtige technische Punkte</text>
+  <text x="150" y="552" class="text">• Zentrale Kapselung in useAuth.js und services/api.js</text>
+  <text x="150" y="582" class="text">• Request-Interceptor hängt X-XSRF-TOKEN automatisch an POST, PUT, PATCH und DELETE</text>
+  <text x="150" y="612" class="text">• Response-Interceptor behandelt 401 zentral und leitet bei abgelaufener Session zurück zum Login</text>
+
+  <path d="M 330 165 L 370 165" class="line" />
+  <path d="M 690 165 L 730 165" class="line" />
+  <path d="M 895 210 C 895 250 640 270 370 290" class="line" />
+  <path d="M 530 335 L 600 335" class="line" />
+</svg>

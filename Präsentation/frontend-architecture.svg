@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="860" viewBox="0 0 1300 860">
+  <defs>
+    <style>
+      .title { font: 700 30px Arial, sans-serif; fill: #17344f; }
+      .label { font: 700 19px Arial, sans-serif; fill: #17344f; }
+      .text { font: 15px Arial, sans-serif; fill: #1f2933; }
+      .small { font: 13px Arial, sans-serif; fill: #52606d; }
+      .box { fill: #f8fbff; stroke: #2f6fd1; stroke-width: 2; rx: 14; ry: 14; }
+      .green { fill: #eefaf1; stroke: #2f855a; }
+      .yellow { fill: #fff8e8; stroke: #d69e2e; }
+      .pink { fill: #fff2f2; stroke: #c53030; }
+      .line { stroke: #17344f; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#17344f" />
+    </marker>
+  </defs>
+
+  <text x="60" y="60" class="title">Frontend-Architektur und Schichten</text>
+
+  <rect x="80" y="110" width="1140" height="110" class="box" />
+  <text x="110" y="152" class="label">Views / Seitenebene</text>
+  <text x="110" y="182" class="text">DashboardView.vue, LoginView.vue</text>
+  <text x="110" y="205" class="small">Navigation, Initialisierung, grobe Orchestrierung der Seite</text>
+
+  <rect x="80" y="270" width="1140" height="170" class="box green" />
+  <text x="110" y="310" class="label">Komponentenebene</text>
+  <text x="110" y="340" class="text">HierarchicalDataTree → CompanyTree → JobTree → JobTimeline</text>
+  <text x="110" y="368" class="text">plus: CompanyItem, JobItem, AddressItem, FilterBar, TimelineFilterPanel</text>
+  <text x="110" y="396" class="small">UI-Bausteine, Interaktion, Darstellung der fachlichen Baumstruktur</text>
+
+  <rect x="80" y="490" width="360" height="180" class="box yellow" />
+  <text x="110" y="530" class="label">Composables</text>
+  <text x="110" y="560" class="text">useAuth, useData, useForm, useEditorConflict</text>
+  <text x="110" y="588" class="small">Wiederverwendbare Logik für Auth, Daten,</text>
+  <text x="110" y="610" class="small">Formulare und Editorzustand</text>
+
+  <rect x="470" y="490" width="360" height="180" class="box yellow" />
+  <text x="500" y="530" class="label">Store</text>
+  <text x="500" y="560" class="text">appStore.js</text>
+  <text x="500" y="588" class="small">Globale Filter, Expand/Collapse und</text>
+  <text x="500" y="610" class="small">Loading-Maps sowie aktive Editoren</text>
+
+  <rect x="860" y="490" width="360" height="180" class="box pink" />
+  <text x="890" y="530" class="label">Services / API</text>
+  <text x="890" y="560" class="text">services/api.js</text>
+  <text x="890" y="588" class="small">Axios-Instanz, Endpunkte, CSRF, Cookies</text>
+  <text x="890" y="610" class="small">und zentrales Error-Handling</text>
+
+  <rect x="310" y="720" width="680" height="90" class="box" />
+  <text x="340" y="758" class="label">Backend / REST API</text>
+  <text x="340" y="785" class="text">Companies, Jobs, Addresses, Timeline, Auth, Statusoptionen</text>
+
+  <path d="M 650 220 L 650 270" class="line" />
+  <path d="M 350 440 L 270 490" class="line" />
+  <path d="M 650 440 L 650 490" class="line" />
+  <path d="M 950 440 L 1030 490" class="line" />
+  <path d="M 650 670 L 650 720" class="line" />
+  <path d="M 1040 670 C 1040 700 920 715 820 720" class="line" />
+</svg>

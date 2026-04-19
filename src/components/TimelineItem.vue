@@ -482,7 +482,7 @@ const shouldShowField = (fieldName) => {
         </button>
         <button
           class="btn btn-sm btn-danger"
-          @click.stop="emit('delete')"
+          @click.stop="emit('delete', props.communication?.id)"
           title="Löschen"
         >
           🗑️
